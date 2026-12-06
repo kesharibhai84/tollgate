@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -21,6 +22,9 @@ type stubProvider struct{ resp *openai.ChatResponse }
 func (p stubProvider) ID() string { return "stub" }
 func (p stubProvider) Chat(context.Context, *openai.ChatRequest) (*openai.ChatResponse, error) {
 	return p.resp, nil
+}
+func (p stubProvider) ChatStream(context.Context, *openai.ChatRequest) (provider.Stream, error) {
+	return nil, errors.New("stubProvider does not stream")
 }
 
 // BenchmarkGatewayOverhead is the Stage 1 overhead metric: the cost of one

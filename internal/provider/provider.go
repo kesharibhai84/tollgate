@@ -14,13 +14,32 @@ import (
 	"github.com/kesharibhai84/tollgate/internal/openai"
 )
 
-// Provider is one upstream LLM API. Streaming (ChatStream) is added in Stage 2.
+// Provider is one upstream LLM API.
 type Provider interface {
 	// ID is the provider's configured name, e.g. "mock-jp" or "ollama".
 	ID() string
 	// Chat sends a non-streaming request. It must honour ctx: when ctx is
 	// cancelled or its deadline passes, the upstream call is abandoned.
 	Chat(ctx context.Context, req *openai.ChatRequest) (*openai.ChatResponse, error)
+	// ChatStream starts a streaming request. An error here means the provider
+	// failed before sending any chunk (a non-200 status, a refused
+	// connection). ctx governs the whole stream: cancelling it ends the
+	// upstream call, and Recv then returns an error.
+	ChatStream(ctx context.Context, req *openai.ChatRequest) (Stream, error)
+}
+
+// Stream is a pull-based stream of chunks (DESIGN.md §5, ADR-0002): the
+// caller asks for the next chunk when it is ready for it, so a slow client
+// naturally slows reading from the provider, and no goroutine is left
+// running if the caller stops early.
+type Stream interface {
+	// Recv returns the next chunk, already translated to the OpenAI format.
+	// It returns io.EOF when the stream ended cleanly, a *Error when the
+	// provider failed, and the context's error when the client went away.
+	Recv() (*openai.ChatChunk, error)
+	// Close releases the upstream connection. It is safe to call at any
+	// time, more than once, and must be called even after an error.
+	Close() error
 }
 
 // Kind classifies a provider failure. See DESIGN.md §5.1 for how each Kind
