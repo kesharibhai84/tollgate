@@ -175,12 +175,19 @@ const maxErrorBodyBytes = 2 << 10
 
 // transportError classifies a failure where no usable response arrived:
 // network errors, our deadline, the client leaving, or an unreadable body.
+//
+// The context's cause, not its Err, decides between timeout and departure:
+// the gateway cancels streams with a cause that wraps
+// context.DeadlineExceeded when one of its own timers fires (Err is then
+// context.Canceled), while a client hanging up leaves context.Canceled.
 func (c *Client) transportError(ctx context.Context, status int, err error) error {
-	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		return ctx.Err() // the client went away: not a provider failure
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return &provider.Error{Provider: c.id, Kind: provider.KindTimeout, StatusCode: status, Err: err}
+	if ctx.Err() != nil {
+		cause := context.Cause(ctx)
+		if errors.Is(cause, context.DeadlineExceeded) {
+			return &provider.Error{Provider: c.id, Kind: provider.KindTimeout, StatusCode: status,
+				Err: fmt.Errorf("%w (%v)", err, cause)}
+		}
+		return context.Canceled // the client went away: not a provider failure
 	}
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {

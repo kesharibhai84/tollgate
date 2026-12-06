@@ -3,6 +3,7 @@ package openaicompat_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -80,6 +81,17 @@ func TestDeadlineIsTimeoutButCancelIsNot(t *testing.T) {
 	t.Run("deadline", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
+		_, err := c.Chat(ctx, chatReq())
+		var pErr *provider.Error
+		if !errors.As(err, &pErr) || pErr.Kind != provider.KindTimeout {
+			t.Fatalf("err = %v, want a timeout *provider.Error", err)
+		}
+	})
+	t.Run("gateway timer, cancelled with a deadline cause", func(t *testing.T) {
+		ctx, cancel := context.WithCancelCause(context.Background())
+		time.AfterFunc(50*time.Millisecond, func() {
+			cancel(fmt.Errorf("stream idle timeout: %w", context.DeadlineExceeded))
+		})
 		_, err := c.Chat(ctx, chatReq())
 		var pErr *provider.Error
 		if !errors.As(err, &pErr) || pErr.Kind != provider.KindTimeout {
