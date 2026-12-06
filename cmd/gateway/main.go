@@ -39,7 +39,14 @@ func run(log *slog.Logger) error {
 	idle := flag.Duration("stream-idle-timeout", 30*time.Second, "end a stream when the provider sends nothing for this long")
 	flag.Parse()
 
-	upstream := &http.Client{} // no Timeout: deadlines come from each request's context
+	// No Timeout: deadlines come from each request's context. The transport
+	// keeps up to 100 idle connections per provider instead of Go's default
+	// of 2: with more concurrent requests than idle slots, every surplus
+	// connection is closed after one use, and under load the gateway runs out
+	// of local ports (measured with k6 in Stage 2, see PLAN.md).
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = 100
+	upstream := &http.Client{Transport: transport}
 	models := map[string]provider.Provider{
 		"mock-model": openaicompat.New("mock", *mockURL, "", upstream),
 		*ollamaModel: ollama.New("ollama", *ollamaURL, *ollamaModel, upstream),

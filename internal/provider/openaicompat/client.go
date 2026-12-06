@@ -49,7 +49,10 @@ func (c *Client) Chat(ctx context.Context, req *openai.ChatRequest) (*openai.Cha
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		provider.Drain(resp.Body) // e.g. the newline after the JSON
+		resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, c.statusError(resp)
@@ -117,6 +120,7 @@ func (s *stream) Recv() (*openai.ChatChunk, error) {
 	}
 	if string(data) == "[DONE]" {
 		s.done = true
+		provider.Drain(s.body) // the end of the response may still be on its way
 		return nil, io.EOF
 	}
 	var wc wireChunk

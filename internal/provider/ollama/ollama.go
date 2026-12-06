@@ -113,7 +113,10 @@ func (c *Client) Chat(ctx context.Context, req *openai.ChatRequest) (*openai.Cha
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		provider.Drain(resp.Body)
+		resp.Body.Close()
+	}()
 
 	var l line
 	if err := json.NewDecoder(resp.Body).Decode(&l); err != nil {
@@ -234,6 +237,7 @@ func (s *stream) translate(l *line) *openai.ChatChunk {
 		fr := finishReason(l.DoneReason)
 		choice.FinishReason = &fr
 		s.done = true
+		provider.Drain(s.body) // so the connection can be reused
 		if s.includeUsage {
 			s.pending = &openai.ChatChunk{ID: s.id, Object: "chat.completion.chunk", Created: s.created,
 				Model: l.Model, Choices: []openai.ChunkChoice{}, Usage: usageOf(l)}

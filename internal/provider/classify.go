@@ -22,6 +22,7 @@ import (
 // themselves.
 func StatusError(providerID string, resp *http.Response) *Error {
 	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
+	Drain(resp.Body)
 	e := &Error{
 		Provider:   providerID,
 		Kind:       KindForStatus(resp.StatusCode),
@@ -33,6 +34,19 @@ func StatusError(providerID string, resp *http.Response) *Error {
 	}
 	return e
 }
+
+// Drain reads what is left of an upstream response body, up to a cap, so the
+// connection can go back to the pool: Go reuses a connection only once its
+// response has been read to the end. Call it before Close when the response
+// ended normally. Without it every request opens a new TCP connection, and
+// under load local ports run out (found with k6 in Stage 2).
+func Drain(body io.Reader) {
+	_, _ = io.Copy(io.Discard, io.LimitReader(body, maxDrainBytes))
+}
+
+// maxDrainBytes bounds Drain: past this, closing the connection is cheaper
+// than reading on.
+const maxDrainBytes = 64 << 10
 
 // maxErrorBodyBytes caps how much of an upstream error body is kept for logs.
 const maxErrorBodyBytes = 2 << 10
