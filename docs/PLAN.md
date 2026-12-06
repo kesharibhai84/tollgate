@@ -188,7 +188,49 @@
 
 **Done when:** the property test passes at N ≥ 10,000 scenarios under `-race`, and the mutation check fails as expected.
 
-**Results:** _(to fill)_
+**Results (2026-12-06)**
+- **Done-when met:** the leak property test passes 30,000 scenarios per run under `-race` (seed `20261206`), and both mutation checks fail as expected (details below).
+- **Failure tests**, all passing; the whole suite passes with `-race`, and CI now runs a Postgres service for the store tests:
+  - `internal/policy`: strict parsing, default deny, deny beats allow, missing policy, all-or-nothing directory load, last known good on reload, the startup case, SIGHUP and polling, and the guard. These ran against stub code first: 13 failed before one panicked and stopped the run. The other packages' tests were written together with their code and checked by the mutations below instead.
+  - `internal/auth`: identical rejections, TTL cache, revocation, Postgres down, cache bound, key format.
+  - `internal/exec/policy_test.go`: no Decision, filtering, failover inside the allowed set, record mode, and the **tightening reload mid-request** (jp gets exactly 1 call, the retry is blocked by the guard, the request fails over to eu).
+  - `internal/api/auth_policy_test.go`: the HTTP answers, and that no refusal reaches the provider.
+  - `internal/store`: key lifecycle against a real Postgres, the secret never stored, concurrent migrations.
+- **Mutation checks:**
+  - **Router without the policy filter:** the guard-off property run fails on its first scenario with a shrunk counterexample; the guard-on run still passes (the guard blocked every forbidden call); 3 executor tests fail.
+  - **Guard ignoring the live snapshot:** the guard-on property run fails within 2 scenarios, and `TestGuardAppliesLiveTightening` fails.
+  - **Deny no longer beating allow:** 3 policy tests fail.
+  - **Revoked keys treated as valid:** 3 auth tests fail.
+- **Metric: violations / scenarios** (`go test -race -run TestNoForbiddenEgress ./internal/exec -rapid.checks=30000 -rapid.seed=20261206`):
+
+  | Run | Scenarios | With a provider call | Calls checked | With a guard block | Violations |
+  |---|---|---|---|---|---|
+  | guard on | 30,000 | 10,808 | 25,188 | 7,496 (15,682 calls blocked) | **0** |
+  | guard off | 30,000 | 13,945 | 39,667 | — | **0** |
+
+  The run is 30,000 rather than 10,000 because random policies often allow nothing (default deny), so at 10,000 only ~3,500 scenarios made a call. At 30,000, over 10,000 scenarios make one in both runs. Each run takes about 5 s.
+- **Metric: policy evaluation cost** (`go test -bench . ./internal/policy`, 100 tenants, Apple M5, 3 runs):
+
+  | Benchmark | ns/op | allocs/op |
+  |---|---|---|
+  | `Evaluate` (once per request) | 7.4–7.5 | 0 |
+  | `Allows` (once per candidate) | 9.2–9.4 | 0 |
+  | `GuardCheck` (once per upstream call, with a stub provider) | 45–47 | 1 (the stub's response, not the guard) |
+
+  - **Whole handler** (`BenchmarkGatewayOverhead`, before and after Stage 4, interleaved, 6 runs each): 2.95–3.07 µs and 43 allocs before, 4.54–4.87 µs and 64 allocs after. That's about +1.6 µs per request, now including the key check (cached), policy evaluation and the audit log line, which a CPU profile shows as the largest part.
+- **401 timing** (`scripts/auth/key_timing.py`: 300 keys of each kind, each used once so every lookup hits Postgres, interleaved, 3 runs). p50 is 304–311 µs for unknown keys and 307–320 µs for revoked keys, which can't be told apart. Malformed keys take 120–124 µs: they skip the lookup, by design (decision 20), and that reveals only a wrong format. The unit tests check what can be checked deterministically: identical bodies and the same number of lookups.
+- **End to end** (real gateway, Postgres, 3 mocks, keys from `gwctl`):
+  - acme-jp's request for the cheapest model went to jp, not to the cheaper us (header `X-Tollgate-Region: jp`).
+  - globex-us in record mode was served by jp and counted in `tollgate_policy_would_deny_total`.
+  - A tenant without a policy got `403`, a bad key `401`.
+  - A SIGHUP tightening applied immediately; a broken file kept the last good snapshot and set `tollgate_policy_reload_failed 1`.
+  - The chaos run still passes through auth and policy (6,001 requests, 0 failed).
+- **Changed from the plan:**
+  - Policies live in a directory, one file per tenant (decision 16).
+  - Only enforced fields are accepted (decision 17).
+  - Regions are declared per provider (decision 18).
+  - There is no auth-off mode (decision 19).
+  - Malformed keys skip the lookup (decision 20).
 
 ---
 

@@ -177,6 +177,59 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 
 ---
 
+## Stage 4: tenants, keys, policy (done 2026-12-06)
+
+### Default deny, and fail closed everywhere (ADR-0004)
+- **Claim:** every unclear case refuses. Empty `allowed_regions` allows nothing; an unknown field is an error; a missing mode means enforce; one bad file fails the whole load; no policy at startup means `503` and not ready.
+- **Why:** an operator mistake must become a refusal and an alert, never a leak. The natural YAML default ("not set = no restriction") is exactly the bug.
+- **Follow-up:** "Isn't keeping the old policy on a bad reload fail-open?" → no. That snapshot was validated, and no request runs without one. Denying everything would turn a typo into an outage (decision 2).
+
+### Only fields that are enforced are accepted (decision 17)
+- **Claim:** `limits`, `budget` and `cache` are rejected as unknown until Stages 5–6 enforce them.
+- **Why:** a tenant who writes `requests_per_minute: 600` must not believe it's active. An accepted but ignored field is a silent "no restriction".
+
+### Pinned decision + live snapshot + egress guard (ADR-0005)
+- **Claim:** the request pins the Decision it started with; the guard on every provider checks the pinned Decision **and** the live snapshot.
+- **Why:** tightening applies at once, even to the next retry of an in-flight request; loosening only to new requests. Both are the safe direction.
+- **How the invariant avoids a race:** a reload can land between the guard's check and the actual send, and only a lock across the network call could prevent that. So the test records the live snapshot on both sides of the guard and asks: "was the call allowed by a snapshot live at some moment between the two?"
+- **Guard-blocked call = open breaker** (decision 21): no retry, no breaker count, next allowed candidate. That way a tightening reload doesn't fail a request that another allowed provider can serve.
+
+### The property test, and how I know it isn't vacuous
+- **Claim:** 30,000 random scenarios per run under `-race`, 0 forbidden calls, with and without the guard.
+- **What's random:** providers and regions, policies, failure scripts (5xx, timeouts, 429 short and long, 4xx, bad credentials, streams dropping before or after the first token), retries, breakers, 1–3 concurrent requests, reloads between attempts and from a goroutine.
+- **Teeth:**
+  - Counters show 10,808 scenarios with real calls, and 7,496 where the guard blocked a call after a mid-request reload.
+  - Mutation 1, removing the router's policy filter: the guard-off run fails on the first scenario, and the guard-on run passes, which is the guard doing its job.
+  - Mutation 2, a guard that ignores the live snapshot: the guard-on run fails.
+- **Follow-up:** "Why 30,000 and not 10,000?" → random policies often allow nothing, so at 10,000 only about a third of scenarios made any call. I report scenarios *with calls*, not just scenarios.
+
+### SHA-256, not bcrypt (ADR-0013)
+- **Claim:** keys are 256 random bits, stored as SHA-256 only, looked up by hash.
+- **Why:** bcrypt slows down guessing *low-entropy passwords*. A 256-bit key can't be guessed (~10⁵⁷ years at 10¹² guesses per second), so a slow hash would only add latency to every uncached request.
+- **No timing oracle:**
+  - The same 401 body for every rejected key.
+  - Unknown and revoked keys run the same query; measured p50 304–311 µs vs 307–320 µs.
+  - Malformed keys are faster (no lookup), which reveals only that the format, which is public, is wrong.
+
+### Auth cache trade-offs (decision 19)
+- **Claim:** valid keys cached 30 s, unknown or revoked keys 5 s, bounded; if Postgres is down, a recently valid key works for up to 5 min and everything else gets `503`.
+- **Cost:** revocation takes up to 30 s to apply. **Why the negative cache:** without it, a flood of random keys is a flood of Postgres queries.
+- **Follow-up:** "Why `503` and not `401` when Postgres is down?" → the key may well be valid. `401` would tell a valid client its key is bad.
+
+### No auth-off mode
+- **Claim:** the gateway won't start without `DATABASE_URL`; tests use an in-memory key table instead of a switch.
+- **Why:** an "auth: none" option is one config line away from an open gateway in production.
+
+### Regions are declared, not discovered (decision 18)
+- **Claim:** every provider has a required `region` in config, and the README will say the gateway enforces *declared* regions.
+- **Why:** the Gemini free tier offers no region choice, and guessing a region from a URL is not a basis for a residency guarantee.
+
+### The cost of all this, measured
+- Policy evaluation is ~7 ns and `Allows` ~9 ns, with 0 allocations; the guard is ~46 ns per upstream call.
+- The whole handler went from ~3.0 µs to ~4.6 µs per request (cached key check, policy, audit log line). The CPU profile shows the log line is the biggest part. All of this is noise next to a provider's hundreds of milliseconds.
+
+---
+
 ## Problems hit
 - **`go vet` fails on a module with no packages** ("no packages to vet"). Fixed with a root `doc.go` containing the package docs, a real file rather than a fake stub.
 - **staticcheck flags test helpers that no test uses yet** (U1000). The failure-test helpers live in their own file and are committed together with the tests that use them, so every commit stays green.
@@ -189,3 +242,6 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - **A variable shadowing a generic function.** A local `attempt` variable hid the generic `attempt[T]` function, which gave a confusing compile error. Renamed the function to `tryOnce`.
 - **zsh doesn't split `$var` into words** (unlike bash), so a loop over `"errors off"` passed one argument. Used a function with explicit arguments instead.
 - **`gh run watch` picked up the previous CI run.** Check a specific commit with `gh run list --commit <sha>`.
+- **`NewSnapshot` rejected policies built in code.** It validated before defaulting `mode`, so a `Policy` literal without a mode failed where the same YAML passed. Fixed by defaulting first, in one place for both paths.
+- **A mutation check that "passed" because it didn't compile.** Replacing the filter condition with `true` left a variable unused, so the package didn't build and my grep for `FAIL` lines showed nothing. Check that a mutated build compiles before reading its test output.
+- **Benchmark numbers doubled halfway through a run.** Another process loaded the machine (load average 5). Before/after comparisons are now interleaved in the same run, using a git worktree for the "before" commit.

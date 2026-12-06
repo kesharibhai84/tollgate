@@ -246,6 +246,8 @@ A tiny breaker around the Redis client (short timeout, e.g. 50 ms) keeps a dead 
 
 **The proof (Stage 4, extended in Stage 6):** a property-based test generates thousands of random scenarios: random tenant policies, random provider failure scripts (errors, timeouts, mid-stream drops, 429s), random cache contents, and **concurrent random policy reloads**. A recording wrapper logs every egress call with the policy versions in force. **Invariant:** every recorded call is to a provider allowed by the request's pinned Decision and by the policy current at the moment of the call. Runs with `-race`.
 
+**As built (Stage 4, ADR-0005):** the invariant is checked with a recorder on each side of the guard. A call must be allowed by the pinned Decision and by a snapshot that was live at some moment between the two recorders, which is when the guard looked: a reload can land between the guard's check and the call itself, and nothing short of a lock held across the network call closes that window. The guard-off run checks the pinned half only, since the live half is the guard's job. Results: 30,000 scenarios per run under `-race`, 0 violations; both mutation checks fail as expected (PLAN.md, Stage 4).
+
 **Making sure the test has teeth:**
 - Run the property test **with the egress guard disabled** as well, so the router, failover and cache are shown correct on their own and the guard isn't hiding their bugs.
 - **Mutation check:** inject a deliberately broken router that returns a forbidden provider. With the guard enabled, the call is blocked. With it disabled, the property test must **fail**. If it doesn't, the test is worthless.
@@ -342,6 +344,8 @@ semantic_cache (id bigserial, tenant_id, scope_hash bytea, embedding vector(768)
                 response jsonb, provider, region, created_at, expires_at)
                 -- HNSW index on embedding; filter by (tenant_id, scope_hash)
 ```
+
+**As built (Stage 4):** `tenants` is just `(id, created_at)` and `api_keys` has no `last_used_at`: a status column nobody enforces would be a silent "no restriction" (decision 17's logic), and a write per request isn't worth it yet. `prefix` is unique, so `gwctl key revoke -prefix` is unambiguous. Migrations are embedded SQL applied at startup under a Postgres advisory lock, so several instances can start at once.
 
 **API keys:** the format is `sk-gw-<8-char prefix>_<32 random bytes, base62>`. The stored value is **SHA-256** of the key, **not bcrypt**. bcrypt and argon2 exist to slow down brute-forcing of *low-entropy passwords*. A 256-bit random key can't be brute-forced, and a deliberately slow hash on every request would hurt latency. Lookup is by hash, so there is no comparison to make constant-time. The prefix lets a human identify and revoke a key without the secret.
 
@@ -441,4 +445,4 @@ If the Gemini free tier disappears, a second local OpenAI-compatible server (suc
 
 ## 11. ADRs planned (`docs/adr/`)
 
-0001 stdlib `net/http` over a framework · 0002 Provider interface and pull-based streams · 0003 Mid-stream failover semantics (commit point) · 0004 Fail-closed, default-deny policy · 0005 Pinned snapshot + egress guard · 0006 Token bucket in Redis Lua with Redis `TIME` · 0007 Behaviour when Redis is unavailable · 0008 Budget reservations · 0009 Per-instance circuit breakers *(written, Stage 3)* · 0010 Semantic-cache scope and pgvector · 0011 Async request log (drop rather than block) · 0012 Money as integer micro-USD · 0013 SHA-256 (not bcrypt) for API keys
+0001 stdlib `net/http` over a framework · 0002 Provider interface and pull-based streams · 0003 Mid-stream failover semantics (commit point) · 0004 Fail-closed, default-deny policy *(written, Stage 4)* · 0005 Pinned snapshot + egress guard *(written, Stage 4)* · 0006 Token bucket in Redis Lua with Redis `TIME` · 0007 Behaviour when Redis is unavailable · 0008 Budget reservations · 0009 Per-instance circuit breakers *(written, Stage 3)* · 0010 Semantic-cache scope and pgvector · 0011 Async request log (drop rather than block) · 0012 Money as integer micro-USD · 0013 SHA-256 (not bcrypt) for API keys *(written, Stage 4)*
