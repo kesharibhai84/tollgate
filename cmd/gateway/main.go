@@ -1,8 +1,8 @@
 // Command gateway runs the Tollgate LLM gateway.
 //
-// Stage 1 wiring is deliberately minimal: one model ("mock-model") served by
-// the mock provider. Configuration from YAML arrives with tenants and policy
-// in Stage 4.
+// Wiring is deliberately minimal until configuration from YAML arrives with
+// tenants and policy in Stage 4: "mock-model" is served by the mock, and the
+// Ollama model (by default "llama3.2:1b") by a local Ollama.
 package main
 
 import (
@@ -18,6 +18,7 @@ import (
 
 	"github.com/kesharibhai84/tollgate/internal/api"
 	"github.com/kesharibhai84/tollgate/internal/provider"
+	"github.com/kesharibhai84/tollgate/internal/provider/ollama"
 	"github.com/kesharibhai84/tollgate/internal/provider/openaicompat"
 )
 
@@ -33,12 +34,15 @@ func run(log *slog.Logger) error {
 	addr := flag.String("addr", ":8080", "listen address")
 	mockURL := flag.String("mock-url", "http://localhost:8081", "base URL of the mock provider")
 	timeout := flag.Duration("request-timeout", 30*time.Second, "deadline for one client request, across all upstream attempts")
+	ollamaURL := flag.String("ollama-url", "http://localhost:11434", "base URL of the local Ollama server")
+	ollamaModel := flag.String("ollama-model", "llama3.2:1b", "Ollama model to serve, under the same name")
 	idle := flag.Duration("stream-idle-timeout", 30*time.Second, "end a stream when the provider sends nothing for this long")
 	flag.Parse()
 
 	upstream := &http.Client{} // no Timeout: deadlines come from each request's context
 	models := map[string]provider.Provider{
 		"mock-model": openaicompat.New("mock", *mockURL, "", upstream),
+		*ollamaModel: ollama.New("ollama", *ollamaURL, *ollamaModel, upstream),
 	}
 	gw := api.New(api.Config{RequestTimeout: *timeout, MaxBodyBytes: 1 << 20, StreamIdleTimeout: *idle}, models, log)
 
