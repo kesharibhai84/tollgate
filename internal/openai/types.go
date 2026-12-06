@@ -110,3 +110,42 @@ const (
 	ErrTypeInvalidRequest = "invalid_request_error"
 	ErrTypeServer         = "server_error"
 )
+
+// ChatChunk is one server-sent event of a streaming chat completion
+// ("data: {...}"). The first chunk carries only the role, later ones carry
+// pieces of content, and the last has a finish_reason. When the client asks
+// for stream_options.include_usage, one more chunk follows with usage and an
+// empty choices array.
+type ChatChunk struct {
+	ID      string        `json:"id"`
+	Object  string        `json:"object"` // always "chat.completion.chunk"
+	Created int64         `json:"created"`
+	Model   string        `json:"model"`
+	Choices []ChunkChoice `json:"choices"`
+	Usage   *Usage        `json:"usage,omitempty"`
+}
+
+// ChunkChoice is the part of a chunk for one answer (always index 0 here).
+type ChunkChoice struct {
+	Index        int     `json:"index"`
+	Delta        Delta   `json:"delta"`
+	FinishReason *string `json:"finish_reason"` // null until the last chunk
+}
+
+// Delta is what a chunk adds to the answer.
+type Delta struct {
+	Role    string `json:"role,omitempty"`
+	Content string `json:"content,omitempty"`
+}
+
+// HasContent reports whether the chunk carries any answer text. The gateway
+// commits a stream (sends 200 and the first bytes) only at the first chunk
+// for which this is true (DESIGN.md §6.1).
+func (c *ChatChunk) HasContent() bool {
+	for _, ch := range c.Choices {
+		if ch.Delta.Content != "" {
+			return true
+		}
+	}
+	return false
+}
