@@ -28,7 +28,10 @@ export const options = {
 };
 
 const body = JSON.stringify({ model: "mock-model", messages: [{ role: "user", content: "chaos" }] });
-const params = { headers: { "Content-Type": "application/json" }, timeout: "15s" };
+const params = {
+  headers: { "Content-Type": "application/json", Authorization: `Bearer ${__ENV.TOLLGATE_KEY}` },
+  timeout: "15s",
+};
 
 export function load() {
   http.post(`${GATEWAY}/v1/chat/completions`, body, params);

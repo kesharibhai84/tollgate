@@ -1,0 +1,5 @@
+# The tenant used by scripts/chaos/run.sh: the three mock regions.
+tenant: chaos
+mode: enforce
+residency:
+  allowed_regions: [jp, eu, us]

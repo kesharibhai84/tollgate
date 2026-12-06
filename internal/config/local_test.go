@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kesharibhai84/tollgate/internal/config"
+	"github.com/kesharibhai84/tollgate/internal/policy"
 )
 
 // The shipped configs must always load.
@@ -25,5 +26,12 @@ func TestPolicyDirIsRelativeToConfigFile(t *testing.T) {
 	}
 	if want := filepath.Join("..", "..", "config", "tenants"); cfg.Policy.Dir != want {
 		t.Errorf("policy dir = %q, want %q", cfg.Policy.Dir, want)
+	}
+}
+
+// The shipped tenant policies must always load.
+func TestShippedPoliciesLoad(t *testing.T) {
+	if _, err := policy.LoadDir("../../config/tenants"); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -1,0 +1,7 @@
+# Example of shadow mode: the policy would allow only US providers, but in
+# record mode other calls go through and are counted, to see what enforcing
+# it would break before switching to enforce.
+tenant: globex-us
+mode: record
+residency:
+  allowed_regions: [us]

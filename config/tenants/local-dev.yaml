@@ -1,0 +1,5 @@
+# Local development: every declared region.
+tenant: local-dev
+mode: enforce
+residency:
+  allowed_regions: [jp, eu, us, local, global]

@@ -6,6 +6,11 @@
 // variable that holds its key (api_key_env). A provider whose key variable is
 // empty is left out with a warning, so the gateway still starts on a machine
 // without keys; a model left with no candidates is left out too.
+//
+// Gateway API keys live in Postgres (DATABASE_URL, issued with gwctl), and
+// tenant policies in the policy directory, reloaded every reload_interval
+// and on SIGHUP. Without a valid policy the gateway runs but refuses every
+// request and reports /readyz as not ready.
 package main
 
 import (
@@ -24,13 +29,16 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
 	"github.com/kesharibhai84/tollgate/internal/api"
+	"github.com/kesharibhai84/tollgate/internal/auth"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/exec"
+	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 	"github.com/kesharibhai84/tollgate/internal/provider/gemini"
 	"github.com/kesharibhai84/tollgate/internal/provider/ollama"
 	"github.com/kesharibhai84/tollgate/internal/provider/openaicompat"
 	"github.com/kesharibhai84/tollgate/internal/router"
+	"github.com/kesharibhai84/tollgate/internal/store"
 )
 
 func main() {
@@ -58,12 +66,41 @@ func run(log *slog.Logger) error {
 	transport.MaxIdleConnsPerHost = 100
 	upstream := &http.Client{Transport: transport}
 
-	models, err := buildModels(cfg, upstream, log)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// API keys (decision 19).
+	dbURL := os.Getenv(cfg.Auth.DatabaseURLEnv)
+	if dbURL == "" {
+		return fmt.Errorf("%s is not set: API keys are checked against Postgres", cfg.Auth.DatabaseURLEnv)
+	}
+	db, err := store.Open(ctx, dbURL)
 	if err != nil {
 		return err
 	}
+	defer db.Close()
+	if err := db.Migrate(ctx); err != nil {
+		return err
+	}
+	authn := auth.New(db, auth.Options{TTL: cfg.Auth.CacheTTL, NegativeTTL: cfg.Auth.NegativeCacheTTL, StaleTTL: cfg.Auth.StaleTTL})
+
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+
+	// Tenant policies (DESIGN.md §6.4). A failed first load is not fatal:
+	// the gateway refuses requests until a valid policy appears.
+	policies, pm := policy.NewStore(), policy.NewMetrics(reg)
+	reloader := policy.NewReloader(cfg.Policy.Dir, policies, pm, log)
+	_ = reloader.Reload() // logged and counted by Reload
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+	go reloader.Run(ctx, cfg.Policy.ReloadInterval, hup)
+
+	models, err := buildModels(cfg, upstream, policies, pm, log)
+	if err != nil {
+		return err
+	}
 	ex := exec.New(models, exec.Options{Resilience: cfg.Resilience, Registerer: reg})
 	gw := api.New(api.Config{
 		RequestTimeout:    cfg.Server.RequestTimeout,
@@ -71,6 +108,9 @@ func run(log *slog.Logger) error {
 		StreamIdleTimeout: cfg.Server.StreamIdleTimeout,
 		Metrics:           reg,
 		Gatherer:          reg,
+		Auth:              authn,
+		Policies:          policies,
+		PolicyMetrics:     pm,
 	}, ex, log)
 
 	srv := &http.Server{
@@ -82,14 +122,16 @@ func run(log *slog.Logger) error {
 		// No WriteTimeout on purpose: it would cut off long streams. Streams
 		// get per-write deadlines instead (internal/api/stream.go).
 	}
-	return serve(log, srv)
+	return serve(ctx, log, srv)
 }
 
-// buildModels creates a provider client for each configured provider and
-// the executor's model table.
-func buildModels(cfg *config.Config, hc *http.Client, log *slog.Logger) (map[string]exec.Model, error) {
+// buildModels creates a provider client for each configured provider, each
+// wrapped in the egress guard (DESIGN.md §6.3), and the executor's model
+// table.
+func buildModels(cfg *config.Config, hc *http.Client, policies *policy.Store, pm *policy.Metrics, log *slog.Logger) (map[string]exec.Model, error) {
 	providers := map[string]provider.Provider{}
 	prices := map[string]config.Price{}
+	regions := map[string]string{}
 	for _, p := range cfg.Providers {
 		key := ""
 		if p.APIKeyEnv != "" {
@@ -111,7 +153,9 @@ func buildModels(cfg *config.Config, hc *http.Client, log *slog.Logger) (map[str
 			}
 			providers[p.ID] = gemini.New(p.ID, base, p.Model, key, hc)
 		}
+		providers[p.ID] = policy.Guard(providers[p.ID], p.Region, policies, pm)
 		prices[p.ID] = p.Price
+		regions[p.ID] = p.Region
 	}
 
 	models := map[string]exec.Model{}
@@ -119,7 +163,7 @@ func buildModels(cfg *config.Config, hc *http.Client, log *slog.Logger) (map[str
 		var targets []exec.Target
 		for _, id := range m.Candidates {
 			if p, ok := providers[id]; ok {
-				targets = append(targets, exec.Target{Candidate: router.Candidate{ID: id, Price: prices[id]}, Provider: p})
+				targets = append(targets, exec.Target{Candidate: router.Candidate{ID: id, Price: prices[id]}, Provider: p, Region: regions[id]})
 			}
 		}
 		if len(targets) == 0 {
@@ -134,11 +178,9 @@ func buildModels(cfg *config.Config, hc *http.Client, log *slog.Logger) (map[str
 	return models, nil
 }
 
-// serve runs srv until SIGINT or SIGTERM, then drains in-flight requests.
-func serve(log *slog.Logger, srv *http.Server) error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+// serve runs srv until ctx ends (SIGINT or SIGTERM), then drains in-flight
+// requests.
+func serve(ctx context.Context, log *slog.Logger, srv *http.Server) error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("listening", "addr", srv.Addr)

@@ -11,6 +11,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      # For the store package's integration tests (API keys, migrations).
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tollgate
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: tollgate
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tollgate -d tollgate"
+          --health-interval 2s --health-timeout 2s --health-retries 15
+    env:
+      TOLLGATE_TEST_DATABASE_URL: postgres://tollgate:ci-only@localhost:5432/tollgate?sslmode=disable
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6

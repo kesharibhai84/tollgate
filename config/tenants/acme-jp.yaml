@@ -1,0 +1,7 @@
+# Example: prompts must stay in Japan or on this machine, and never go to
+# Gemini, whatever region it declares.
+tenant: acme-jp
+mode: enforce
+residency:
+  allowed_regions: [jp, local]
+  deny_providers: [gemini]

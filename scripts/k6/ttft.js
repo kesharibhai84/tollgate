@@ -7,9 +7,10 @@
 // (the commit point). The mock runs with no artificial delays, so its first
 // byte and its first token leave together and the baseline is comparable.
 //
-//   go run ./cmd/mockllm -addr 127.0.0.1:8081 &
-//   go run ./cmd/gateway -addr 127.0.0.1:8080 -mock-url http://127.0.0.1:8081 &
-//   k6 run scripts/k6/ttft.js
+//   make up                                    # Postgres, for API keys
+//   go run ./cmd/mockllm -addr 127.0.0.1:8081 &  (and 8082, 8083)
+//   go run ./cmd/gateway -config config/local.yaml &
+//   TOLLGATE_KEY=$(go run ./cmd/gwctl key create -tenant local-dev) k6 run scripts/k6/ttft.js
 import http from "k6/http";
 import { check } from "k6";
 import { Trend } from "k6/metrics";
@@ -35,7 +36,8 @@ const body = JSON.stringify({
   stream: true,
   messages: [{ role: "user", content: "measure time to first token" }],
 });
-const params = { headers: { "Content-Type": "application/json" } };
+// The mock ignores the key; the gateway requires one (Stage 4).
+const params = { headers: { "Content-Type": "application/json", Authorization: `Bearer ${__ENV.TOLLGATE_KEY}` } };
 
 function run(url, trend) {
   const res = http.post(`${url}/v1/chat/completions`, body, params);
