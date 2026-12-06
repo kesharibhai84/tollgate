@@ -1,0 +1,246 @@
+# Plan
+
+> Status: **Approved 2026-12-05.** There are 8 stages plus a short Stage 0, roughly one per weekend.
+> Eight weekends is tight. Items marked *(stretch)* get cut first if a stage runs long.
+> After each stage, its **Results** block gets filled in with what was actually done and measured.
+
+## How every stage runs
+1. **Concepts:** I explain the ideas and the trade-offs, and we agree the design (adjusting DESIGN.md or writing an ADR if anything changes).
+2. **Failure tests: you write them.** The lists below say *what* to test (Given / When / Then), not how. I review your tests and point out gaps.
+3. **Implementation:** I help implement until your tests and mine pass. I write the scaffolding, the test helpers and the happy-path tests.
+4. **Run everything:** `go test -race ./...`, integration tests, and the stage's measurement.
+5. **Commit in small steps** using Conventional Commits (`feat(policy): …`, `test(exec): …`, `docs(adr): …`). Then update this file, NOTES.md, and the ADRs.
+
+**Definition of done for every stage:** CI is green (vet + `go test -race`), there are no TODOs in the stage's code paths, the ADRs for its decisions are written, the Results block below is filled in with real numbers, and NOTES.md has the stage's talking points.
+
+---
+
+## Stage 0: Setup (one evening)
+**Goals**
+- Install the missing tools. Go 1.27 is present. **Docker, Ollama and k6 were not found on PATH.** Docker Desktop is free for personal use; Colima is a free, open-source alternative. Then `ollama pull llama3.2:1b` (a small chat model) and `ollama pull nomic-embed-text`.
+- Create a Gemini API key on a **personal** Google account in AI Studio (free tier, no billing).
+- Run `git init`, add a Go module, `.gitignore`, LICENSE (MIT or Apache-2.0), and a GitHub Actions workflow (vet, test -race, staticcheck).
+- ~~Settle the open decisions in DESIGN.md §10.~~ Done 2026-12-05 (all recommended options).
+
+**Done when:** CI is green on an empty module, and `docker compose up redis postgres` works.
+
+**Results (2026-12-06)**
+- Toolchain: Go 1.27.0, Docker 29.10.1 / Compose v5.8.1, Ollama 0.40.21 (`llama3.2:1b`, `nomic-embed-text`), k6 2.4.0. Machine: Apple M5, 10 cores, 32 GB (recorded because every later performance number depends on it).
+- Module `github.com/kesharibhai84/tollgate`, Apache-2.0. staticcheck v0.8.2 pinned via the `tool` directive in `go.mod`.
+- `make check` (vet + staticcheck + `test -race`) passes locally. **CI has not run on GitHub yet**: the repo hasn't been pushed.
+- `make up` brings up Redis 8 (AOF everysec) and Postgres 16.16 with pgvector 0.8.7 available; both report healthy.
+- Not done yet: Gemini API key (needed from Stage 2).
+
+---
+
+## Stage 1: Skeleton, mock provider, non-streaming proxy
+**Concepts:** what the OpenAI wire format is; why we need an error taxonomy; `context` deadlines; how to structure a Go HTTP service; why `mockllm` speaks the OpenAI format (so k6 can call it directly to give an overhead baseline).
+
+**Build**
+- `cmd/mockllm`: an OpenAI-compatible server. Behaviour is controlled per request by headers (`X-Mock-Latency`, `X-Mock-TTFT`, `X-Mock-Error-Rate`, `X-Mock-Fail-After-Chunks`, `X-Mock-Hang`, `X-Mock-Status`, `X-Mock-Retry-After`) and globally through an admin endpoint (to flip it to failing during a chaos test). It is deterministic given a seed.
+- The `Provider` interface, typed errors, and the `openaicompat` adapter.
+- `POST /v1/chat/completions` (non-streaming) → a single configured provider. OpenAI-style error bodies. Request size limit. `/healthz`.
+
+**Failure tests you write**
+- Malformed JSON body → `400`, error type `invalid_request_error`.
+- Body over the limit → `413`.
+- Missing `messages`, or an empty `messages` array → `400`.
+- Unknown model → `404` `model_not_found`.
+- Mock returns 500 → gateway returns `502`, and the error body doesn't leak upstream internals.
+- Mock sleeps longer than the request deadline → `504` within deadline + ε, and the upstream request's context is cancelled (assert on the mock side).
+- Mock returns 200 with invalid JSON → `502`, not a panic.
+
+**Metric:** the first rough overhead number. A Go benchmark of a handler against an in-process mock (allocations per request) is enough for now; k6 comes later.
+
+**Done when:** the OpenAI Python SDK, pointed at the gateway, gets a completion from the mock.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 2: Streaming, the commit point, real adapters
+**Concepts:** the SSE format; `http.Flusher` and `http.ResponseController`; why the global `WriteTimeout` breaks streams; **the commit point** (DESIGN §6.1); NDJSON (Ollama) versus SSE (Gemini) framing; translating between message formats.
+
+**Build**
+- The SSE relay with per-chunk flush, delayed commit (hold the role chunk until the first token), and the error event without `[DONE]`.
+- Inter-chunk idle timeout; client disconnect → upstream cancellation.
+- Adapters: `ollama` (native `/api/chat`, NDJSON) and `gemini` (`streamGenerateContent?alt=sse`), both mapped to the common error taxonomy.
+- Write ADR-0002 and ADR-0003.
+
+**Failure tests you write**
+- Upstream fails **before the first token** → the client gets an HTTP error status with a JSON body, and **no** `text/event-stream` headers.
+- Upstream fails **after N chunks** → the client receives exactly N content chunks, then one `data: {"error":…}`, and **no** `[DONE]`.
+- Upstream sends the role chunk and then dies → this still counts as before commit (HTTP error, not a 200).
+- Upstream hangs mid-stream → the error event arrives within idle timeout + ε.
+- Client disconnects mid-stream → the mock observes cancellation within X ms (you choose X and justify it).
+- Malformed chunk mid-stream → error event, no panic, no goroutine leak (check with `goleak`, or by counting `runtime.NumGoroutine` before and after).
+- Verify the official OpenAI Python **and** Node SDKs raise an exception on the error event. *(This is a manual or scripted check, and the result goes in NOTES.md.)*
+
+**Metric:** gateway-added time to first token against the mock (p50/p99, a small local k6 run).
+
+**Done when:** a streaming chat works end-to-end against the mock, Ollama and Gemini.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 3: Resilience: retries, circuit breaker, router, failover
+**Concepts:** exponential backoff with full jitter (and why plain exponential synchronizes clients); retry storms and retry budgets; circuit-breaker states; EWMA; why the router is a pure function; failover only before commit.
+
+**Build**
+- `resilience`: the breaker (rolling window, minimum request count, half-open probes) and retry with backoff, jitter and a budget.
+- `router`: cheapest / fastest / task-based, returning an ordered candidate list.
+- `exec`: the failover executor, integrated with the commit point.
+- Multiple mock instances in config (`mock-jp`, `mock-eu`, `mock-us`).
+- Minimal Prometheus metrics (requests, attempts, breaker state), enough for the chaos measurement.
+
+**Failure tests you write**
+- A 4xx from the provider is **never** retried and never trips the breaker.
+- A 5xx is retried at most `max_retries` times, then fails over to the next candidate.
+- **No retry and no failover after commit** (fail after 1 chunk; assert exactly one upstream attempt).
+- Retries respect the overall deadline (a backoff would exceed the remaining time → stop and return `504`).
+- `Retry-After: 30` with a 5 s deadline → fail over immediately; no sleeping.
+- Breaker: K failures → open → requests skip that provider with **zero** upstream calls → after the cooldown, exactly the configured number of half-open probes → close on success, reopen on failure. Use an injectable clock; no `time.Sleep` in tests.
+- All candidates open → `503` fast (assert latency under a small bound and zero upstream calls).
+- Retry budget exhausted → no further retries even though the errors are retryable.
+
+**Metric: failover recovery time.** A k6 run at a constant rate while the primary mock is flipped to 100% errors. Measure the time from the flip until the success rate is back to at least 99%, with the breaker on and with it off.
+
+**Done when:** the chaos run shows recovery with the breaker on, and the number is recorded.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 4: Tenants, keys, policy engine, leak-proof property test
+**Concepts:** hashing high-entropy keys (SHA-256 versus bcrypt); fail closed and default deny; strict YAML parsing; `atomic.Pointer` snapshots; the pinned-plus-live intersection; property-based testing, shrinking, and how to show a test has teeth (mutation check).
+
+**Build**
+- Postgres migrations, `gwctl key create|revoke`, the auth middleware with a TTL cache.
+- `policy`: loader and validator, snapshot, evaluator → `Decision`, reload (polling + SIGHUP), and `record` mode.
+- The **egress guard** wrapping every provider.
+- Audit fields carried through to the response headers and the log struct.
+- ADRs 0004, 0005, 0013.
+
+**Failure tests you write**
+- Missing, revoked, malformed or unknown key → `401`. The response time doesn't differ noticeably between these cases (no oracle about which keys exist).
+- Policy file with an unknown field → validation error. At startup: not ready, all requests `503`.
+- Empty `allowed_regions` → every request denied (default deny).
+- `deny_providers` beats `allowed_regions`.
+- A tenant with a valid key but no policy → `403`.
+- Reload to an invalid file → the last known good snapshot stays active, `policy_reload_failed` = 1, and requests keep using the old policy (DESIGN §10, decision 2). Then a valid reload clears the flag.
+- **Tightening reload mid-request:** a request is retrying on provider X, and the policy reload removes X → the next attempt is blocked by the guard.
+- No `Decision` in the context → the guard refuses the call.
+- **Property test (with my help on the generators):** random policies × random failure scripts × concurrent reloads. Invariant: zero forbidden egress calls. Run it (a) with the guard on and (b) with the guard **off**.
+- **Mutation check:** a broken router is caught by the property test when the guard is off.
+
+**Metrics:** `0 violations / N scenarios` (record N and the seed); policy evaluation cost from a benchmark (ns/op, allocs/op).
+
+**Done when:** the property test passes at N ≥ 10,000 scenarios under `-race`, and the mutation check fails as expected.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 5: Distributed rate limits and budgets
+**Concepts:** why per-instance limits multiply; Lua atomicity in Redis; using Redis `TIME` to avoid clock skew; hash tags; the reserve/reconcile pattern; fail soft versus fail closed per concern; TTL-based recovery from instance crashes.
+
+**Build**
+- Lua token bucket; Lua budget reserve and reconcile with a ZSET of reservations with expiry.
+- A local fallback limiter, and a Redis breaker with a short timeout.
+- Compose: 3 gateway replicas behind nginx.
+- ADRs 0006, 0007, 0008, 0012.
+
+**Failure tests you write**
+- **Integration:** 3 gateway instances share one Redis, and M goroutines fire requests concurrently. Accepted requests ≤ `burst + rate × elapsed`, with overshoot exactly 0.
+- Budget under concurrency: 200 concurrent requests against a budget that fits 50 → total committed spend ≤ budget.
+- Reconcile refunds the difference: a reservation of 1024 tokens and actual use of 10 → the budget reflects 10.
+- An instance "crashes" after reserving (it never reconciles) → the reservation expires, and the budget becomes available after the TTL.
+- Redis is stopped mid-test → the rate limit switches to local fallback (a metric shows it); a tenant with a budget gets `503` (fail closed); the policy is unaffected.
+- Redis is slow (a proxy adds latency, or a paused container) → the request isn't slowed beyond the Redis timeout.
+- Month boundary: spend resets for the new month key.
+
+**Metrics:** overshoot under 3 instances (target 0, measured); limiter-added latency p50/p99; budget overshoot bound.
+
+**Done when:** the 3-instance test passes repeatedly (run it 20 times and record any flakes), and the Redis-down chaos test is documented.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 6: Exact cache, semantic cache, threshold eval
+**Concepts:** canonicalizing requests for cache keys; why caching only at temperature 0; tenant isolation; embeddings and cosine similarity; HNSW; precision and recall versus the false-hit rate; choosing a threshold under a constraint.
+
+**Build**
+- Exact cache in Redis with SSE replay for streaming requests.
+- Semantic cache: the embedder through the egress guard, pgvector storage, scope-key filtering.
+- `eval/semantic-cache/`: a dataset (JSONL of labelled pairs, **hand-reviewed** by you) and a runner that outputs a CSV and a chart of the false-hit and true-hit rates per threshold.
+- Extend the Stage 4 property test with random cache states.
+- ADR-0010.
+
+**Failure tests you write**
+- Tenant A's cached entry is **never** served to tenant B (exact and semantic).
+- A cache entry produced by a provider that the current policy forbids → not served; the request goes to an allowed provider.
+- `temperature: 0.7` → not cached unless the tenant opts in.
+- Same message but a different system prompt → semantic miss (scope key).
+- Embedder down → the request still succeeds via a provider; the cache is bypassed.
+- A cached streaming response replays as valid SSE ending in `[DONE]`.
+- The extended property test: still 0 violations.
+
+**Metrics:** the false-hit/true-hit curve, the **chosen threshold with its justification**, the dataset size and where it came from, and the cache hit rate on a synthetic Zipf-distributed workload.
+
+**Done when:** the eval is reproducible with one command, and the threshold decision is written up.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 7: Metering and observability
+**Concepts:** histogram buckets and why to avoid averages; label cardinality; async batching and backpressure (drop rather than block); `COPY`; a dashboard that answers questions instead of just showing graphs.
+
+**Build**
+- The full metric set (DESIGN §6.8), cost calculation in micro-USD, and the async request-log writer.
+- Grafana dashboard JSON (requests, error rate, p50/p99 latency and TTFT, cost per tenant, cache hit rate, breaker states, policy denials, egress-blocked counter = 0) and Prometheus config, provisioned in compose.
+- ADR-0011.
+
+**Failure tests you write**
+- Postgres down → requests still succeed; `requestlog_dropped_total` increases; no goroutine leak.
+- Buffer full → `Enqueue` doesn't block (assert it returns quickly under a stalled writer).
+- Cost calculation: known token counts × price → exact micro-USD (table-driven, including rounding).
+- A partial stream (failed after commit) logs `partial=true` with estimated tokens, labelled as an estimate.
+
+**Metric:** overhead of metering and logging (benchmark or k6 comparison, on versus off).
+
+**Done when:** `docker compose up` brings up a working dashboard with live data from a k6 run.
+
+**Results:** _(to fill)_
+
+---
+
+## Stage 8: Load tests, profiling, README, blog
+**Concepts:** **coordinated omission** (why a constant-arrival-rate executor and not a fixed set of virtual users); measuring overhead fairly (same machine, same mock, same payload); reading pprof CPU and allocation profiles; optimizing only what the profile shows.
+
+**Build**
+- `loadtest/` k6 scripts:
+  1. **Overhead:** mock directly versus gateway → mock, at a fixed arrival rate, with mock latency at 0 ms and at 200 ms → p50/p99 difference.
+  2. **Max RPS:** ramp the arrival rate until errors exceed 1% or p99 exceeds the SLO.
+  3. **Failover recovery** (re-run of Stage 3 with the full stack).
+  4. **Cache hit rate** with a Zipf workload.
+- A pprof session under load → find the top bottleneck → fix it → **before/after numbers** (the profile decides the fix, not a guess).
+- README: Mermaid diagram, one-command quick start, design decisions linking the ADRs, a results table (hardware noted, every number linked to the script that produced it), and known limitations.
+- Blog draft (`docs/blog/`): the hardest problem. Candidates are the mid-stream commit point or proving no policy leaks; we pick whichever produced the better story.
+
+**Done when:** every number in the README can be re-produced with a documented command.
+
+**Results:** _(to fill)_
+
+---
+
+## Cut list (in order) if behind schedule
+1. Task-based routing (keep cheapest and fastest).
+2. `record` mode.
+3. Gemini adapter polish beyond basic chat and streaming.
+4. Grafana polish (keep the core panels).
+5. Semantic cache **implementation**, keeping the eval and the exact cache. This is a last resort, because the eval is a strong talking point.
+
+The hard parts (§6.1–6.3 of DESIGN.md) and the load tests are **not** on the cut list.
