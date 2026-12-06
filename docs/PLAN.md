@@ -49,6 +49,10 @@
 - Mock returns 500 → gateway returns `502`, and the error body doesn't leak upstream internals.
 - Mock sleeps longer than the request deadline → `504` within deadline + ε, and the upstream request's context is cancelled (assert on the mock side).
 - Mock returns 200 with invalid JSON → `502`, not a panic.
+- Request contains an unsupported field (e.g. `tools`), or `n: 2` → `400`, and `error.param` names the field (decision 7).
+- Mock returns `429` with `Retry-After: 7` → gateway returns `503` with a `Retry-After` header (decision 8).
+
+*Mock controls built in Stage 1:* latency, status, `Retry-After`, hang, raw body. TTFT and fail-after-N-chunks arrive with streaming in Stage 2; a seeded error rate arrives with chaos testing in Stage 3.
 
 **Metric:** the first rough overhead number. A Go benchmark of a handler against an in-process mock (allocations per request) is enough for now; k6 comes later.
 

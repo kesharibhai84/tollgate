@@ -53,8 +53,36 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ### Local dependencies bind to 127.0.0.1 only
 - **Why:** dev passwords live in `.env.example`, so Redis and Postgres must never be reachable from the network.
 
+## Stage 1: skeleton and mock (in progress)
+
+### Unsupported request fields are rejected, not ignored
+- **Claim:** an allow-list of fields. `tools` or `n: 2` gets `400` with `error.param` naming the field.
+- **Why:** silently ignoring `tools` returns a plain answer to a caller who asked for tool calls, and the bug shows up far from its cause. It's the same instinct as rejecting unknown policy fields.
+- **Follow-up:** "Doesn't that break clients that send harmless extra fields?" → yes, it can. Each field gets added to the allow-list once the gateway actually supports it. Explicit beats surprising.
+
+### Provider 429 becomes 503, not 429
+- **Why:** later, the gateway's own limiter uses 429 to mean "**you**, the tenant, are over your limit". A provider's 429 is the *gateway's* capacity problem. Keeping 429 for one meaning tells the caller whose limit was hit. `Retry-After` is passed on, so well-behaved clients still back off.
+
+### One error taxonomy for every provider
+- **Claim:** adapters map native failures to `Transient / Timeout / RateLimited / Client / Fatal`. Retry, failover and status mapping read only the kind.
+- **Why:** one failover executor works for every provider, and adding a provider means writing one mapping table, not touching retry logic.
+- **Detail:** an upstream `400` becomes our `502`, because the *caller* did nothing wrong; we built a bad request.
+
+### `context.DeadlineExceeded` vs `context.Canceled`
+- Deadline exceeded: our timeout fired → `504`. Canceled: the client went away → write nothing, and don't log it as a server error (otherwise every impatient user looks like an outage).
+
+### No `http.Server.WriteTimeout`
+- **Why:** it caps the *whole* response write, so it would kill long streaming responses. Instead: `ReadHeaderTimeout` (slowloris defence) plus per-request deadlines via `context`.
+
+### Incoming `X-Request-Id` is ignored
+- **Why:** client-chosen IDs can collide or be used to plant misleading log lines. The gateway generates its own and returns it.
+
+### The mock has its own tests
+- **Why:** gateway tests are only as trustworthy as the mock. "The mock counts a cancelled request" is tested by itself, so a passing timeout test really means the gateway cancelled the upstream call.
+
 ---
 
 ## Problems hit
 - **`go vet` fails on a module with no packages** ("no packages to vet"). Fixed with a root `doc.go` containing the package docs, a real file rather than a fake stub.
+- **staticcheck flags test helpers that no test uses yet** (U1000). The failure-test helpers live in their own file and are committed together with the tests that use them, so every commit stays green.
 _(filled in during the stages)_

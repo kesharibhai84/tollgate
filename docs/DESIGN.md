@@ -157,6 +157,23 @@ type ErrorKind int // Transient, Timeout, RateLimited(retryAfter), Client(4xx), 
 
 **Why a pull-style `Recv()` and not a channel:** the caller controls the pace (natural backpressure). Cancellation is just `ctx` plus `Close()`. And there is no goroutine that can leak when the consumer stops reading. This is the same shape gRPC streams use. A Go 1.23 `iter.Seq2` is an alternative; ADR-0002 will compare them.
 
+### 5.1 Error taxonomy and the status the client sees
+
+Adapters translate every provider failure into one `Kind`. The HTTP status below applies when failover has run out of candidates (in Stage 1 there is only one candidate).
+
+| Kind | Typical upstream cause | Retryable | Client gets |
+|---|---|---|---|
+| `Transient` | 5xx, connection refused/reset, invalid JSON | yes | `502` |
+| `Timeout` | our deadline expired | yes | `504` |
+| `RateLimited` | 429 (+ `Retry-After`) | after the wait | **`503` + `Retry-After`** (decision 8) |
+| `Client` | 400: a request *we* built badly | no | `502` (the caller did nothing wrong) |
+| `Fatal` | 401/403: bad provider credentials | no | `502` + operator alert |
+| (client went away) | `context.Canceled` | n/a | nothing written; not logged as an error |
+
+Upstream error bodies are never forwarded: the client gets a sanitized message plus the `X-Request-Id` that ties it to our logs.
+
+**Request validation:** the gateway accepts an explicit allow-list of request fields (`model`, `messages`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `stop`, `stream`, `stream_options`, `user`, and `n` only when it is 1). Any other field gets `400` naming the parameter (decision 7).
+
 ---
 
 ## 6. The hard parts
@@ -377,6 +394,17 @@ Migrations are SQL files embedded with `embed` and applied in order by about 40 
 
 **Infrastructure (all free and local):** Docker Compose running Redis 7/8, Postgres 16 with pgvector, Prometheus, Grafana, nginx (load balancer for 3 replicas), Ollama, and k6 for load tests.
 
+### 9.1 Running at $0 (checked 2026-12-06)
+
+| Item | Status | Condition we keep to |
+|---|---|---|
+| Go, Redis, Postgres, pgvector, Prometheus, Grafana, k6, nginx, Ollama | open source, local | No Grafana Cloud or k6 Cloud accounts. |
+| Docker Desktop | free for personal use | Colima is the fallback if that ever changes. |
+| GitHub repo + Actions | free for public repos on standard runners | The repo stays public; CI never uses larger runners. |
+| Gemini API | free tier, no billing account | **Billing is never enabled.** Free limits are small (third-party reports: about 5 RPM / 20 requests per day on Flash; unconfirmed by Google), so Gemini is **never load-tested**. Its adapter is tested against recorded responses replayed by `httptest`, so CI needs no key. Live calls are a manual smoke test only, with synthetic prompts. |
+
+If the Gemini free tier disappears, a second local OpenAI-compatible server (such as llama.cpp's) takes its place; no design element depends on Gemini specifically.
+
 ---
 
 ## 10. Decisions (settled 2026-12-05)
@@ -389,6 +417,8 @@ Migrations are SQL files embedded with `embed` and applied in order by about 40 
 | 4 | Cache hit produced by a provider that is no longer allowed | **Refuse to serve it**; go to an allowed provider | *Serve it:* the prompt doesn't leave on a hit, but the answer was produced under a policy that has since been withdrawn. The conservative reading is easier to defend in an audit. |
 | 5 | Property-testing library | **`pgregory.net/rapid`** (test only) | *Stdlib fuzzing only:* no structured generators and poor shrinking for multi-step scenarios. |
 | 6 | `record` (shadow) mode | **In scope** | *Cut it:* small to build, and it gives a safe path for rolling out new policies. It is still on the cut list if we fall behind. |
+| 7 | Request fields the gateway doesn't support (`tools`, `n > 1`, …) | **Reject with `400`** naming the parameter (2026-12-06) | *Ignore them:* the caller believes it asked for tools and gets a plain answer, so the bug appears far from its cause. |
+| 8 | Provider returns 429 and no other candidate is left | **`503` + `Retry-After`** (2026-12-06) | *Pass the 429 through:* the gateway's own limiter uses 429 to mean "you, the tenant, are over your limit". Keeping 429 for that one meaning tells the caller whose limit was hit. |
 
 ---
 
