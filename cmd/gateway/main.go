@@ -1,0 +1,82 @@
+// Command gateway runs the Tollgate LLM gateway.
+//
+// Stage 1 wiring is deliberately minimal: one model ("mock-model") served by
+// the mock provider. Configuration from YAML arrives with tenants and policy
+// in Stage 4.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/kesharibhai84/tollgate/internal/api"
+	"github.com/kesharibhai84/tollgate/internal/provider"
+	"github.com/kesharibhai84/tollgate/internal/provider/openaicompat"
+)
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	if err := run(log); err != nil {
+		log.Error("gateway exited", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	addr := flag.String("addr", ":8080", "listen address")
+	mockURL := flag.String("mock-url", "http://localhost:8081", "base URL of the mock provider")
+	timeout := flag.Duration("request-timeout", 30*time.Second, "deadline for one client request, across all upstream attempts")
+	flag.Parse()
+
+	upstream := &http.Client{} // no Timeout: deadlines come from each request's context
+	models := map[string]provider.Provider{
+		"mock-model": openaicompat.New("mock", *mockURL, "", upstream),
+	}
+	gw := api.New(api.Config{RequestTimeout: *timeout, MaxBodyBytes: 1 << 20}, models, log)
+
+	srv := &http.Server{
+		Addr:    *addr,
+		Handler: gw.Handler(),
+		// Bounds how long a client may take to send headers (slowloris defence).
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// No WriteTimeout on purpose: it would cut off long streaming
+		// responses (Stage 2). Per-request deadlines come from RequestTimeout.
+	}
+	return serve(log, srv)
+}
+
+// serve runs srv until SIGINT or SIGTERM, then drains in-flight requests.
+func serve(log *slog.Logger, srv *http.Server) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errc := make(chan error, 1)
+	go func() {
+		log.Info("listening", "addr", srv.Addr)
+		errc <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	log.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return err
+	}
+	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
