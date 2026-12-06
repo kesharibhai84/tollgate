@@ -17,6 +17,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/provider"
@@ -32,14 +35,19 @@ type Config struct {
 	// StreamIdleTimeout ends a stream when the provider sends nothing for
 	// this long after the stream has started (DESIGN.md §6.1).
 	StreamIdleTimeout time.Duration
+	// Metrics, if set, is where request metrics are registered, and Gatherer
+	// is served at GET /metrics.
+	Metrics  prometheus.Registerer
+	Gatherer prometheus.Gatherer
 }
 
 // Server serves the OpenAI-compatible API.
 type Server struct {
-	cfg  Config
-	exec *exec.Executor // routing, retries, failover and breakers
-	log  *slog.Logger
-	mux  *http.ServeMux
+	cfg      Config
+	exec     *exec.Executor // routing, retries, failover and breakers
+	log      *slog.Logger
+	mux      *http.ServeMux
+	requests *prometheus.CounterVec // nil without cfg.Metrics
 }
 
 // New builds a Server that runs requests through ex.
@@ -47,6 +55,16 @@ func New(cfg Config, ex *exec.Executor, log *slog.Logger) *Server {
 	s := &Server{cfg: cfg, exec: ex, log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("POST /v1/chat/completions", s.handleChatCompletions)
 	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
+	if cfg.Metrics != nil {
+		s.requests = prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "tollgate_requests_total",
+			Help: "Chat completion requests, by HTTP status code returned.",
+		}, []string{"code"}) // no model label: it is client input, and unbounded labels exhaust Prometheus
+		cfg.Metrics.MustRegister(s.requests)
+	}
+	if cfg.Gatherer != nil {
+		s.mux.Handle("GET /metrics", promhttp.HandlerFor(cfg.Gatherer, promhttp.HandlerOpts{}))
+	}
 	return s
 }
 
@@ -61,6 +79,11 @@ func (s *Server) handleHealthz(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
+	if s.requests != nil {
+		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
+		defer func() { s.requests.WithLabelValues(strconv.Itoa(sw.code)).Inc() }()
+		w = sw
+	}
 	// Refuse oversized bodies while reading, before they fill memory or reach
 	// a provider. MaxBytesReader stops at the limit instead of reading it all.
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes))
@@ -171,6 +194,21 @@ func optional(s string) *string {
 	}
 	return &s
 }
+
+// statusWriter remembers the status code for metrics. Unwrap lets
+// http.ResponseController reach the real writer, so streaming (Flush,
+// SetWriteDeadline) works through it.
+type statusWriter struct {
+	http.ResponseWriter
+	code int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.code = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func writeError(w http.ResponseWriter, status int, typ, msg string, param, code *string) {
 	writeJSON(w, status, openai.ErrorResponse{Error: openai.ErrorBody{

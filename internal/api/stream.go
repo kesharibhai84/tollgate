@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 )
@@ -46,7 +47,9 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai
 	deadline := time.AfterFunc(s.cfg.RequestTimeout, func() { cancel(errRequestTimeout) })
 	defer deadline.Stop()
 
-	st, err := s.exec.Stream(ctx, req)
+	// The executor needs the pre-commit deadline to decide whether a retry
+	// still fits; it can't be a real context deadline (decision 12).
+	st, err := s.exec.Stream(exec.WithCommitDeadline(ctx, time.Now().Add(s.cfg.RequestTimeout)), req)
 	if err != nil {
 		s.fail(w, r, err)
 		return

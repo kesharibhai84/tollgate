@@ -2,23 +2,23 @@
 // request for a model, asks the router for the order of its candidate
 // providers, and tries them with retries, a retry budget and per-provider
 // circuit breakers, all before the stream's commit point (ADR-0003).
-//
-// STAGE 3 (in progress): this is the naive executor. It tries only the
-// first candidate, once. Retries, failover, the retry budget and the circuit
-// breakers are implemented after the failure tests in
-// exec_failure_test.go, so that those tests are seen to fail first.
 package exec
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/kesharibhai84/tollgate/internal/clock"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/provider"
+	"github.com/kesharibhai84/tollgate/internal/resilience"
 	"github.com/kesharibhai84/tollgate/internal/router"
 )
 
@@ -42,15 +42,20 @@ type Model struct {
 // tests set only what they control.
 type Options struct {
 	Resilience config.Resilience
-	Clock      clock.Clock     // default: the system clock
-	Rand       func() float64  // jitter source in [0, 1); default: math/rand
-	Latency    *router.Latency // TTFT averages for the fastest strategy; default: a new tracker
+	Clock      clock.Clock           // default: the system clock
+	Rand       func() float64        // jitter source in [0, 1); default: math/rand
+	Latency    *router.Latency       // TTFT averages for the fastest strategy; default: a new tracker
+	Registerer prometheus.Registerer // where to register metrics; nil: no metrics
 }
 
 // Executor runs requests against a model's candidates.
 type Executor struct {
-	models map[string]Model
-	opts   Options
+	models   map[string]Model
+	opts     Options
+	retries  int
+	breakers map[string]*resilience.Breaker // per provider; empty when breakers are disabled
+	budget   *resilience.Budget
+	metrics  *metrics
 }
 
 // New builds an Executor.
@@ -64,7 +69,27 @@ func New(models map[string]Model, opts Options) *Executor {
 	if opts.Latency == nil {
 		opts.Latency = router.NewLatency(0.3)
 	}
-	return &Executor{models: models, opts: opts}
+	r := opts.Resilience
+	e := &Executor{
+		models:   models,
+		opts:     opts,
+		breakers: map[string]*resilience.Breaker{},
+		budget:   resilience.NewBudget(r.RetryBudget.Ratio, r.RetryBudget.MaxTokens),
+	}
+	if r.MaxRetries != nil {
+		e.retries = *r.MaxRetries
+	}
+	if r.Breaker.Enabled != nil && *r.Breaker.Enabled {
+		for _, m := range models {
+			for _, t := range m.Targets {
+				if e.breakers[t.Candidate.ID] == nil {
+					e.breakers[t.Candidate.ID] = resilience.NewBreaker(r.Breaker, opts.Clock)
+				}
+			}
+		}
+	}
+	e.metrics = newMetrics(opts.Registerer, e.breakers)
+	return e
 }
 
 // HasModel reports whether name can be requested.
@@ -73,14 +98,21 @@ func (e *Executor) HasModel(name string) bool {
 	return ok
 }
 
-// BreakerState returns a provider's breaker state: "closed", "open" or
-// "half_open".
-func (e *Executor) BreakerState(providerID string) string { return "closed" }
+// BreakerState returns a provider's breaker state: "closed", "open",
+// "half_open", or "disabled".
+func (e *Executor) BreakerState(providerID string) string {
+	if b := e.breakers[providerID]; b != nil {
+		return b.State().String()
+	}
+	return "disabled"
+}
 
 // Chat runs a non-streaming request.
 func (e *Executor) Chat(ctx context.Context, req *openai.ChatRequest) (*openai.ChatResponse, error) {
-	t := e.models[req.Model].Targets[0]
-	return t.Provider.Chat(ctx, req)
+	resp, _, err := do(e, ctx, req, func(ctx context.Context, p provider.Provider) (*openai.ChatResponse, error) {
+		return p.Chat(ctx, req)
+	})
+	return resp, err
 }
 
 // Stream runs a streaming request up to its commit point: it returns once a
@@ -89,12 +121,194 @@ func (e *Executor) Chat(ctx context.Context, req *openai.ChatRequest) (*openai.C
 // An error means no content was produced, so the API can still answer with
 // an ordinary HTTP error. After Stream returns, nothing is retried.
 func (e *Executor) Stream(ctx context.Context, req *openai.ChatRequest) (provider.Stream, error) {
-	t := e.models[req.Model].Targets[0]
-	st, err := t.Provider.ChatStream(ctx, req)
+	st, served, err := do(e, ctx, req, func(ctx context.Context, p provider.Provider) (provider.Stream, error) {
+		st, err := p.ChatStream(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		return prefetch(st)
+	})
 	if err != nil {
 		return nil, err
 	}
-	return prefetch(st)
+	// The breaker recorded this attempt as a success at the commit point. A
+	// provider failure later in the stream still counts against it.
+	return &reportingStream{Stream: st, breaker: e.breakers[served]}, nil
+}
+
+// do runs call against the model's candidates in router order, with
+// retries and failover, and returns the result and the provider that
+// produced it.
+func do[T any](e *Executor, ctx context.Context, req *openai.ChatRequest,
+	call func(context.Context, provider.Provider) (T, error)) (T, string, error) {
+	var zero T
+	m := e.models[req.Model]
+	e.budget.Deposit()
+
+	cands := make([]router.Candidate, len(m.Targets))
+	byID := make(map[string]provider.Provider, len(m.Targets))
+	for i, t := range m.Targets {
+		cands[i] = t.Candidate
+		byID[t.Candidate.ID] = t.Provider
+	}
+	order := router.Order(m.Strategy, cands, estimate(req), e.opts.Latency.Snapshot())
+
+	var lastErr error
+	tried := false
+	for _, c := range order {
+		id, br := c.ID, e.breakers[c.ID]
+		for attempt := 0; ; attempt++ {
+			ticket, ok := allow(br)
+			if !ok {
+				e.metrics.skip(id)
+				break // open (or out of probes): next candidate, with zero calls
+			}
+			tried = true
+			start := time.Now()
+			res, err := call(ctx, byID[id])
+			if err == nil {
+				record(br, ticket, resilience.Success)
+				e.metrics.attempt(id, "ok")
+				// Time to first token for streams (Stream returns at the
+				// commit point); time to the full answer otherwise.
+				e.opts.Latency.Observe(id, time.Since(start))
+				return res, id, nil
+			}
+			if errors.Is(err, context.Canceled) && !isProviderError(err) {
+				record(br, ticket, resilience.Ignore)
+				e.metrics.attempt(id, "canceled")
+				return zero, "", err // the client left: nobody to answer
+			}
+
+			kind := kindOf(err)
+			record(br, ticket, outcomeOf(kind))
+			e.metrics.attempt(id, kind.String())
+			lastErr = err
+			if !kind.Retryable() || attempt >= e.retries {
+				break // a 4xx or bad credentials: retrying can't help; or out of retries
+			}
+
+			wait := resilience.Backoff(attempt, e.opts.Resilience.BackoffBase, e.opts.Resilience.BackoffMax, e.opts.Rand())
+			var pErr *provider.Error
+			if errors.As(err, &pErr) && kind == provider.KindRateLimited && pErr.RetryAfter > 0 {
+				wait = pErr.RetryAfter // the provider told us when to come back
+			}
+			if wait >= remaining(ctx) {
+				// The retry can't finish in time: don't start a wait we can't
+				// finish; try the next candidate, which needs no wait at all.
+				if kind != provider.KindRateLimited {
+					lastErr = &provider.Error{Provider: id, Kind: provider.KindTimeout,
+						Err: fmt.Errorf("no time left to retry after: %w", err)}
+				} // a 429 keeps its Retry-After, which tells the client when to come back
+				break
+			}
+			if !e.budget.Withdraw() {
+				break // retry budget spent: don't add load to a struggling provider
+			}
+			e.metrics.retry(id)
+			if err := e.opts.Clock.Sleep(ctx, wait); err != nil {
+				return zero, "", err
+			}
+		}
+		if ctx.Err() != nil {
+			break // the deadline passed or the client left: no point trying others
+		}
+	}
+	if !tried {
+		return zero, "", ErrAllUnavailable
+	}
+	return zero, "", lastErr
+}
+
+// remaining is the time left before the request's deadline: the context's
+// own deadline, or the commit deadline set by WithCommitDeadline for
+// streams, whichever is sooner.
+func remaining(ctx context.Context) time.Duration {
+	left := time.Duration(1<<63 - 1)
+	if d, ok := ctx.Deadline(); ok {
+		left = time.Until(d)
+	}
+	if d, ok := ctx.Value(commitDeadlineKey{}).(time.Time); ok {
+		left = min(left, time.Until(d))
+	}
+	return left
+}
+
+type commitDeadlineKey struct{}
+
+// WithCommitDeadline tells the executor when a stream's pre-commit phase
+// must end. A stream's context can't carry it as a real deadline, because
+// that would also end the stream after commit (decision 12); the executor
+// only needs it to decide whether a retry still fits.
+func WithCommitDeadline(ctx context.Context, t time.Time) context.Context {
+	return context.WithValue(ctx, commitDeadlineKey{}, t)
+}
+
+func allow(b *resilience.Breaker) (resilience.Ticket, bool) {
+	if b == nil {
+		return resilience.Ticket{}, true
+	}
+	return b.Allow()
+}
+
+func record(b *resilience.Breaker, t resilience.Ticket, o resilience.Outcome) {
+	if b != nil {
+		b.Record(t, o)
+	}
+}
+
+func kindOf(err error) provider.Kind {
+	var pErr *provider.Error
+	if errors.As(err, &pErr) {
+		return pErr.Kind
+	}
+	return provider.KindTransient // an adapter bug or unexpected error: treat as the provider's
+}
+
+func isProviderError(err error) bool {
+	var pErr *provider.Error
+	return errors.As(err, &pErr)
+}
+
+// outcomeOf decides what a failure says about the provider's health
+// (DESIGN.md §6.6): a 4xx is our mistake and doesn't count; everything else
+// (5xx, timeouts, connection errors, 429, rejected credentials) does.
+func outcomeOf(k provider.Kind) resilience.Outcome {
+	if k == provider.KindClient {
+		return resilience.Ignore
+	}
+	return resilience.Failure
+}
+
+// estimate guesses the request's size for the cheapest strategy: about 4
+// characters per input token, and max_tokens (or 256) output tokens. Only
+// the comparison between providers matters, not the absolute number.
+func estimate(req *openai.ChatRequest) router.Estimate {
+	chars := 0
+	for _, m := range req.Messages {
+		chars += len(m.Content)
+	}
+	out := int64(256)
+	if req.MaxCompletionTokens != nil {
+		out = int64(*req.MaxCompletionTokens)
+	} else if req.MaxTokens != nil {
+		out = int64(*req.MaxTokens)
+	}
+	return router.Estimate{InputTokens: int64(chars/4 + 1), OutputTokens: out}
+}
+
+// reportingStream reports a provider failure after commit to the breaker.
+type reportingStream struct {
+	provider.Stream
+	breaker *resilience.Breaker
+}
+
+func (s *reportingStream) Recv() (*openai.ChatChunk, error) {
+	c, err := s.Stream.Recv()
+	if err != nil && !errors.Is(err, io.EOF) && isProviderError(err) && s.breaker != nil {
+		s.breaker.Report(outcomeOf(kindOf(err)))
+	}
+	return c, err
 }
 
 // maxHeldChunks bounds how many content-less chunks are held before commit,

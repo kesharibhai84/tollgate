@@ -20,6 +20,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+
 	"github.com/kesharibhai84/tollgate/internal/api"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/exec"
@@ -59,11 +62,15 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	ex := exec.New(models, exec.Options{Resilience: cfg.Resilience})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	ex := exec.New(models, exec.Options{Resilience: cfg.Resilience, Registerer: reg})
 	gw := api.New(api.Config{
 		RequestTimeout:    cfg.Server.RequestTimeout,
 		MaxBodyBytes:      cfg.Server.MaxBodyBytes,
 		StreamIdleTimeout: cfg.Server.StreamIdleTimeout,
+		Metrics:           reg,
+		Gatherer:          reg,
 	}, ex, log)
 
 	srv := &http.Server{
