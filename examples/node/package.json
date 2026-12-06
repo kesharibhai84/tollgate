@@ -1,0 +1,8 @@
+{
+  "name": "tollgate-node-smoke",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openai": "^6.0.0"
+  }
+}
