@@ -141,7 +141,24 @@
 
 **Done when:** the chaos run shows recovery with the breaker on, and the number is recorded.
 
-**Results:** _(to fill)_
+**Results (2026-12-06)**
+- **Failure tests:** all 10 executor tests (`internal/exec/exec_failure_test.go`, 16 cases with subtests) plus 3 attempt-timeout tests (`internal/exec/attempt_test.go`) pass, along with the breaker, backoff, budget, router and config tests. The whole suite passed 20 consecutive `-race` runs. The tests use a fake clock: no test sleeps to wait for a breaker or a backoff.
+- **Mutation checks:** treating a 4xx as retryable and as a breaker failure made test 1 fail. Moving the commit point past the first content token (so a stream that failed after its first chunk was still failed over) made test 3 fail. Both tests had passed against a naive executor, which is why they got mutation checks. The code was restored afterwards.
+- **Beyond the plan:** a per-attempt timeout (`resilience.attempt_timeout`), because without it a provider that *hangs* (rather than erroring) is never failed over. It covers only the time to the first content token; a committed stream isn't cut (test in `attempt_test.go`).
+- **Metric: failover recovery** (`scripts/chaos/run.sh <errors|hang> <on|off>`): k6 at a constant 100 requests/s for 60 s against model `mock-model` (ordered `mock-jp → mock-eu → mock-us`). At 15 s, `mock-jp` is flipped either to 100% `500` errors or to hanging. Config: `config/chaos-breaker-{on,off}.yaml` (max_retries 1, attempt_timeout 1 s, breaker: 10 s window, min 10 requests, failure rate 0.5, cooldown 30 s). Two runs of each; ranges cover both. Times are seconds after the flip, in 1-second windows by request start:
+
+  | Fault | Breaker | Success rate (worst window) | p99, first 5 s | p50 / p99, seconds 10–29 | Calls wasted on mock-jp | Retries of mock-jp |
+  |---|---|---|---|---|---|---|
+  | 500 errors | on | 100% | 18–51 ms | ≤1 ms / 1–2 ms | 486–496 | 54–55 |
+  | 500 errors | off | 100% | 29–47 ms | ≤1 ms / 30–50 ms | 4,959 | 459 |
+  | hang | on | 100% | 1,045–2,051 ms | ≤1 ms / 1–2 ms | 534–559 | 61–63 |
+  | hang | off | 100% | 2,038–2,050 ms | 1,001 ms / 2,031–2,051 ms | 4,948 | 449 |
+
+  - **The planned definition ("time until success is back to ≥ 99%") never triggered:** success never dropped below 100% in any window, with or without the breaker, because retries, failover and the attempt timeout already hide a failing primary. So the breaker's effect shows in latency and wasted calls instead.
+  - **Recovery time with the breaker on:** in the hang case, p99 was back under 100 ms from the **5th second** after the flip in both runs; without the breaker it never came back (p50 ≈ the 1 s attempt timeout for all 45 s of the fault). The ~5 s is how long the windowed breaker needs to see a 50% failure rate when the 10 s window still holds pre-flip successes (ADR-0009).
+  - **Wasted upstream calls:** about 10× fewer with the breaker on (≈490–560 against ≈4,950).
+  - **The half-open probe is visible:** one 1-second window around second 34–35 (just after the 30 s cooldown) had p99 ≈ 1 s while the probes waited out the attempt timeout against the still-hanging mock.
+  - **Caveats:** one machine (Apple M5) runs k6, the gateway and 3 mocks; the mock answers instantly, so the latencies compare configurations and don't predict production. Only `mock-jp` fails; a fault on every provider would end in `503`, which `TestAllBreakersOpenFailsFast` covers.
 
 ---
 

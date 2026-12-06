@@ -135,6 +135,48 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 
 ---
 
+## Stage 3: resilience (done 2026-12-06)
+
+### Full-jitter backoff, not plain exponential
+- **Claim:** the wait before retry n is a random value in `[0, min(max, base·2ⁿ)]`.
+- **Why:** with plain exponential backoff, every client that failed at the same moment retries at the same moment, so the retries arrive as synchronized waves against a provider that is already struggling. Random waits spread them out.
+- **Test trick:** the executor takes an injected random source and clock, so tests check the exact waits without sleeping.
+
+### A retry budget on top of max_retries
+- **Claim:** retries are capped at ~10% of the request rate per instance (token bucket: each request deposits 0.1, each retry withdraws 1, capped at 10).
+- **Why:** `max_retries: 2` alone means a fully failing provider receives 3× the traffic exactly when it is down: a retry storm. The budget keeps total load under ~1.1× in that case.
+
+### Error rate over a window, not N consecutive failures (decision 14, ADR-0009)
+- **Claim:** the breaker opens when the failure rate over a 10 s bucketed window reaches 50%, once at least `min_requests` calls are in it.
+- **Why:** with "N in a row", one success in between resets the count, so a provider failing 80% of the time may never trip.
+- **Cost, measured:** ~5 s to open at 100 rps, because pre-fault successes are still in the window. That's the window × failure-rate trade-off.
+- **Follow-up:** "Why not share breaker state across instances in Redis?" → a Redis round trip on every request, and a Redis outage would then also break the decision to call providers at all. Cost of per-instance: each instance detects on its own, and probes are up to 3× (at most 9 per cooldown).
+
+### Generation tickets in the breaker
+- **Claim:** every allowed call carries the breaker's generation number. A result from an older generation is ignored.
+- **Why:** a slow call started while the breaker was closed can finish after it opened (or after it closed again). Counting it would let stale history open a breaker that has just recovered, or close one too early.
+
+### What counts as a failure, and what doesn't
+- 4xx (`Client`) and client cancellations are ignored: the request or the caller was the problem, not the provider. Timeouts, 5xx, connection errors, 429 and bad credentials count.
+- A 429 with `Retry-After` longer than the time left moves straight to the next candidate, without sleeping.
+
+### Per-attempt timeout: found by thinking about hangs, not errors
+- **Claim:** `attempt_timeout` cancels one attempt that hasn't produced its first content token, and the executor fails over. After commit, the timer is stopped and only the idle timeout applies.
+- **Why:** without it, a provider that accepts the connection and never answers would hold each request until the overall deadline, and the executor would never get to try the next candidate.
+- **Commit deadline for streams:** the executor needs to know the stream's pre-commit deadline to decide whether a retry still fits. It gets it as a value (`WithCommitDeadline`), not a context deadline, because a context deadline would also cut a committed stream (decision 12).
+
+### The chaos result that didn't go as planned
+- **Planned metric:** time until the success rate is back to ≥ 99%. **What happened:** success never dropped below 100% in any window, breaker on or off, because retries, failover and the attempt timeout already hide a failing primary.
+- **So the breaker's value shows elsewhere:** ~10× fewer calls wasted on the dead provider (~500 against ~4,950), and in the hang case, p99 back to 1–2 ms from second 5 instead of p50 ≈ 1 s for the whole fault.
+- **Follow-up:** "So is the breaker pointless?" → no. Without it every request pays for the failure: in latency for a hang, and in load on a provider that is trying to recover. The breaker also makes the half-open probe visible (one slow second after each 30 s cooldown).
+
+### Router is a pure function
+- **Claim:** `router.Order(strategy, candidates, estimate, ttft)` takes everything as arguments and returns an ordered list. It doesn't read breakers, clocks or metrics itself.
+- **Why:** table tests with no setup. The executor applies breakers on top, so health and preference are separate.
+- **Stable sort:** candidates with equal cost or equal latency keep their configured order, so results are deterministic.
+
+---
+
 ## Problems hit
 - **`go vet` fails on a module with no packages** ("no packages to vet"). Fixed with a root `doc.go` containing the package docs, a real file rather than a fake stub.
 - **staticcheck flags test helpers that no test uses yet** (U1000). The failure-test helpers live in their own file and are committed together with the tests that use them, so every commit stays green.
@@ -143,4 +185,7 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - **A mutation test that hangs instead of failing.** Breaking cancellation made the disconnect test's servers unable to shut down (the gateway waited on the frozen mock forever), so the failure only surfaced as a test-binary timeout. Run mutation checks with `go test -timeout 10s`.
 - **Gemini model withdrawn for new users.** `gemini-2.5-flash-lite` still appears in `ListModels` but returns `404` "no longer available to new users". The model list isn't proof that a model can be called.
 - **A zsh trap that looked like a provider outage.** URLs built as `"$B/$M:generateContent"` returned `404` with an empty body, which I first wrote down as "Gemini returning 404 with an empty body". The real cause: in zsh, `$M:g…` and `$M:s…` are *parameter modifiers*, so the variable was rewritten and the URL was wrong. Every call with a literal URL worked. Fix: always brace variables next to a colon (`${M}:generateContent`). Lesson: before blaming the remote side, print the exact request you sent.
-_(filled in during the stages)_
+- **A test that depended on Go's map iteration order.** The "cheapest first" test built candidates from a map, so it passed or failed at random. Fixed with a fixed slice, most expensive first, so a sort that does nothing fails.
+- **A variable shadowing a generic function.** A local `attempt` variable hid the generic `attempt[T]` function, which gave a confusing compile error. Renamed the function to `tryOnce`.
+- **zsh doesn't split `$var` into words** (unlike bash), so a loop over `"errors off"` passed one argument. Used a function with explicit arguments instead.
+- **`gh run watch` picked up the previous CI run.** Check a specific commit with `gh run list --commit <sha>`.
