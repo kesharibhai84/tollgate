@@ -3,8 +3,6 @@ package api_test
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -36,8 +34,7 @@ func BenchmarkGatewayOverhead(b *testing.B) {
 		Choices: []openai.Choice{{Message: openai.Message{Role: "assistant", Content: "mock reply to: hello"}, FinishReason: "stop"}},
 		Usage:   &openai.Usage{PromptTokens: 1, CompletionTokens: 4, TotalTokens: 5},
 	}
-	models := map[string]provider.Provider{"mock-model": stubProvider{resp}}
-	h := api.New(defaultConfig(), models, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	h := api.New(defaultConfig(), singleProvider(stubProvider{resp}), discardLog()).Handler()
 
 	b.ReportAllocs()
 	for b.Loop() {

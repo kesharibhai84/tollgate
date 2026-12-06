@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 )
@@ -35,16 +36,15 @@ type Config struct {
 
 // Server serves the OpenAI-compatible API.
 type Server struct {
-	cfg    Config
-	models map[string]provider.Provider // model name → provider (Stage 1: one candidate per model)
-	log    *slog.Logger
-	mux    *http.ServeMux
+	cfg  Config
+	exec *exec.Executor // routing, retries, failover and breakers
+	log  *slog.Logger
+	mux  *http.ServeMux
 }
 
-// New builds a Server. models maps each model name clients may request to the
-// provider that serves it.
-func New(cfg Config, models map[string]provider.Provider, log *slog.Logger) *Server {
-	s := &Server{cfg: cfg, models: models, log: log, mux: http.NewServeMux()}
+// New builds a Server that runs requests through ex.
+func New(cfg Config, ex *exec.Executor, log *slog.Logger) *Server {
+	s := &Server{cfg: cfg, exec: ex, log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("POST /v1/chat/completions", s.handleChatCompletions)
 	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
 	return s
@@ -80,15 +80,14 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p := s.models[req.Model]
-	if p == nil {
+	if !s.exec.HasModel(req.Model) {
 		s.fail(w, r, &requestError{status: http.StatusNotFound, param: "model", code: "model_not_found",
 			msg: fmt.Sprintf("the model %q does not exist", req.Model)})
 		return
 	}
 
 	if req.Stream {
-		s.relayStream(w, r, p, req) // streams have their own two timers (decision 12)
+		s.relayStream(w, r, req) // streams have their own two timers (decision 12)
 		return
 	}
 
@@ -98,7 +97,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
 	defer cancel()
 
-	resp, err := p.Chat(ctx, req)
+	resp, err := s.exec.Chat(ctx, req)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -118,6 +117,15 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		// The client's mistake: worth a log line, not an alert.
 		s.log.InfoContext(ctx, "request rejected", "request_id", id, "status", reqErr.status, "err", err)
 		writeError(w, reqErr.status, openai.ErrTypeInvalidRequest, reqErr.msg, optional(reqErr.param), optional(reqErr.code))
+		return
+	}
+
+	if errors.Is(err, exec.ErrAllUnavailable) {
+		// Every candidate's breaker is open: no provider was called. 503,
+		// like a provider being overloaded: the caller can retry later.
+		s.log.WarnContext(ctx, "no provider available", "request_id", id, "err", err)
+		writeError(w, http.StatusServiceUnavailable, openai.ErrTypeServer,
+			"no provider is currently available for this model; retry later (request id: "+id+")", nil, nil)
 		return
 	}
 

@@ -20,10 +20,6 @@ var (
 	errStreamIdle     = fmt.Errorf("stream idle timeout: %w", context.DeadlineExceeded)
 )
 
-// maxHeldChunks bounds how many content-less chunks are held before commit,
-// so a provider sending only empty chunks cannot grow our memory.
-const maxHeldChunks = 64
-
 // Values for the error event sent when a stream fails after commit.
 const (
 	errTypeUpstream    = "upstream_error"
@@ -32,50 +28,30 @@ const (
 )
 
 // relayStream forwards a streaming completion to the client as SSE,
-// following the commit-point rules of DESIGN.md §6.1:
+// following the commit-point rules of DESIGN.md §6.1 and ADR-0003:
 //
-//   - Before the first content token nothing is written. Chunks without
-//     content (the opening role chunk) are held back, and a failure in this
-//     phase becomes an ordinary HTTP error from fail().
-//   - At the first content token the stream commits: 200, the held chunks,
-//     and the token go out together.
+//   - The executor runs the request up to the first content token, with
+//     retries and failover. If it fails, nothing has been written, so the
+//     client gets an ordinary HTTP error from fail().
+//   - When it succeeds the stream commits: 200, then the chunks.
 //   - After commit a failure can no longer change the status, so the stream
 //     ends with one error event and no [DONE], which SDKs raise as an error.
 //
 // Two timers bound the stream (decision 12): RequestTimeout until commit,
 // then StreamIdleTimeout for each wait on the provider. A long answer that
 // keeps flowing is never cut off; only silence is.
-func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, p provider.Provider, req *openai.ChatRequest) {
+func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai.ChatRequest) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
 	deadline := time.AfterFunc(s.cfg.RequestTimeout, func() { cancel(errRequestTimeout) })
 	defer deadline.Stop()
 
-	st, err := p.ChatStream(ctx, req)
+	st, err := s.exec.Stream(ctx, req)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	defer st.Close()
-
-	// Phase 1: hold chunks until one carries content.
-	var held []*openai.ChatChunk
-	ended := false
-	for {
-		chunk, err := st.Recv()
-		if errors.Is(err, io.EOF) {
-			ended = true // a complete answer with no content at all is still an answer
-			break
-		}
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		held = append(held, chunk)
-		if chunk.HasContent() || len(held) >= maxHeldChunks {
-			break
-		}
-	}
 
 	// Commit. From here on only silence ends the stream (decision 12).
 	deadline.Stop()
@@ -84,18 +60,9 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, p provider.
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
-	for _, c := range held {
-		if out.sendJSON(c) != nil {
-			return // client gone; the deferred cancel stops the upstream call
-		}
-	}
-	if ended {
-		_ = out.send([]byte("[DONE]"))
-		return
-	}
 
-	// Phase 2: relay. The idle timer runs only while waiting on the
-	// provider, so a slow client is never blamed on the provider.
+	// The idle timer runs only while waiting on the provider, so a slow
+	// client is never blamed on the provider.
 	idle := time.AfterFunc(s.cfg.StreamIdleTimeout, func() { cancel(errStreamIdle) })
 	defer idle.Stop()
 	for {
@@ -111,7 +78,7 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, p provider.
 			return
 		}
 		if out.sendJSON(chunk) != nil {
-			return
+			return // client gone; the deferred cancel stops the upstream call
 		}
 	}
 }

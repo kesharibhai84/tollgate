@@ -10,9 +10,12 @@ import (
 	"time"
 
 	"github.com/kesharibhai84/tollgate/internal/api"
+	"github.com/kesharibhai84/tollgate/internal/config"
+	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/mockllm"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 	"github.com/kesharibhai84/tollgate/internal/provider/openaicompat"
+	"github.com/kesharibhai84/tollgate/internal/router"
 )
 
 // validBody is a minimal request the gateway must accept.
@@ -37,15 +40,23 @@ func newTestEnv(t *testing.T, cfg api.Config) *testEnv {
 	mockSrv := httptest.NewServer(mock)
 	t.Cleanup(mockSrv.Close)
 
-	models := map[string]provider.Provider{
-		"mock-model": openaicompat.New("mock", mockSrv.URL, "", mockSrv.Client()),
-	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	gw := httptest.NewServer(api.New(cfg, models, log).Handler())
+	gw := httptest.NewServer(api.New(cfg, singleProvider(openaicompat.New("mock", mockSrv.URL, "", mockSrv.Client())), discardLog()).Handler())
 	t.Cleanup(gw.Close)
 
 	return &testEnv{GatewayURL: gw.URL, Mock: mock}
 }
+
+// singleProvider is an executor serving "mock-model" from p alone, with no
+// retries and no circuit breaker: the Stage 1 and 2 tests are about the HTTP
+// layer, so one request must mean exactly one upstream call.
+func singleProvider(p provider.Provider) *exec.Executor {
+	zero, off := 0, false
+	return exec.New(map[string]exec.Model{
+		"mock-model": {Strategy: config.StrategyOrdered, Targets: []exec.Target{{Candidate: router.Candidate{ID: p.ID()}, Provider: p}}},
+	}, exec.Options{Resilience: config.Resilience{MaxRetries: &zero, Breaker: config.Breaker{Enabled: &off}}})
+}
+
+func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // postChat sends body to /v1/chat/completions and returns the response with
 // its body already read. The client has its own timeout, so a gateway bug that
