@@ -27,7 +27,7 @@
 **Results (2026-12-06)**
 - Toolchain: Go 1.27.0, Docker 29.10.1 / Compose v5.8.1, Ollama 0.40.21 (`llama3.2:1b`, `nomic-embed-text`), k6 2.4.0. Machine: Apple M5, 10 cores, 32 GB (recorded because every later performance number depends on it).
 - Module `github.com/kesharibhai84/tollgate`, Apache-2.0. staticcheck v0.8.2 pinned via the `tool` directive in `go.mod`.
-- `make check` (vet + staticcheck + `test -race`) passes locally. **CI has not run on GitHub yet**: the repo hasn't been pushed.
+- `make check` (vet + staticcheck + `test -race`) passes locally, and the first GitHub Actions run passed on commit `05bef9b`: https://github.com/kesharibhai84/tollgate/actions/runs/47608066587
 - `make up` brings up Redis 8 (AOF everysec) and Postgres 16.16 with pgvector 0.8.7 available; both report healthy.
 - Not done yet: Gemini API key (needed from Stage 2).
 
