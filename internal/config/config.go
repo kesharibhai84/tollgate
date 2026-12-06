@@ -1,0 +1,316 @@
+// Package config loads the gateway's YAML configuration (decision 13).
+//
+// Parsing is strict, for the same reason as the policy file (DESIGN.md
+// §6.4): an unknown field is an error, so a typo such as "max_retires" can't
+// silently fall back to a default. Defaults are applied after parsing, then
+// the whole file is validated; a config that loads is a config that runs.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Config is the whole file.
+type Config struct {
+	Server     Server           `yaml:"server"`
+	Providers  []Provider       `yaml:"providers"`
+	Models     map[string]Model `yaml:"models"`
+	Resilience Resilience       `yaml:"resilience"`
+}
+
+type Server struct {
+	Addr              string        `yaml:"addr"`
+	RequestTimeout    time.Duration `yaml:"request_timeout"`
+	StreamIdleTimeout time.Duration `yaml:"stream_idle_timeout"`
+	MaxBodyBytes      int64         `yaml:"max_body_bytes"`
+}
+
+// Provider types.
+const (
+	TypeOpenAICompat = "openai_compat"
+	TypeOllama       = "ollama"
+	TypeGemini       = "gemini"
+)
+
+// Provider is one upstream endpoint.
+type Provider struct {
+	ID        string `yaml:"id"`
+	Type      string `yaml:"type"`
+	BaseURL   string `yaml:"base_url"`    // gemini: optional, defaults to the public API
+	Model     string `yaml:"model"`       // upstream model name; required for ollama and gemini
+	APIKeyEnv string `yaml:"api_key_env"` // name of the environment variable holding the key; never the key itself
+	Price     Price  `yaml:"price"`
+}
+
+// Price is what a provider charges, per million tokens.
+type Price struct {
+	InputPerMTok  MicroUSD `yaml:"input_per_mtok"`
+	OutputPerMTok MicroUSD `yaml:"output_per_mtok"`
+}
+
+// Routing strategies.
+const (
+	StrategyOrdered  = "ordered"  // the candidates' order in the file
+	StrategyCheapest = "cheapest" // by price
+	StrategyFastest  = "fastest"  // by measured time to first token
+)
+
+// Model is a name clients can request, and the providers that can serve it.
+// "auto:<task>" names are the task-based routes (DESIGN.md §6.5).
+type Model struct {
+	Strategy   string   `yaml:"strategy"`
+	Candidates []string `yaml:"candidates"` // provider IDs
+}
+
+type Resilience struct {
+	MaxRetries  *int          `yaml:"max_retries"` // per candidate; a pointer so an explicit 0 isn't replaced by the default
+	BackoffBase time.Duration `yaml:"backoff_base"`
+	BackoffMax  time.Duration `yaml:"backoff_max"`
+	RetryBudget RetryBudget   `yaml:"retry_budget"`
+	Breaker     Breaker       `yaml:"breaker"`
+}
+
+// RetryBudget caps retries at Ratio of the request rate, plus a burst of
+// MaxTokens (DESIGN.md §6.6).
+type RetryBudget struct {
+	Ratio     float64 `yaml:"ratio"`
+	MaxTokens float64 `yaml:"max_tokens"`
+}
+
+// Breaker configures every provider's circuit breaker (decision 14).
+type Breaker struct {
+	Enabled        *bool         `yaml:"enabled"`
+	Window         time.Duration `yaml:"window"`
+	Buckets        int           `yaml:"buckets"`
+	MinRequests    int           `yaml:"min_requests"`
+	FailureRate    float64       `yaml:"failure_rate"`
+	Cooldown       time.Duration `yaml:"cooldown"`
+	HalfOpenProbes int           `yaml:"half_open_probes"`
+}
+
+// Load reads and validates a config file.
+func Load(path string) (*Config, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	cfg, err := Parse(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+// Parse decodes, applies defaults and validates.
+func Parse(r io.Reader) (*Config, error) {
+	dec := yaml.NewDecoder(r)
+	dec.KnownFields(true)
+	var cfg Config
+	if err := dec.Decode(&cfg); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, errors.New("config is empty")
+		}
+		return nil, err
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, errors.New("config must be a single YAML document")
+	}
+	cfg.applyDefaults()
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+func (c *Config) applyDefaults() {
+	def := func(d *time.Duration, v time.Duration) {
+		if *d == 0 {
+			*d = v
+		}
+	}
+	if c.Server.Addr == "" {
+		c.Server.Addr = ":8080"
+	}
+	def(&c.Server.RequestTimeout, 30*time.Second)
+	def(&c.Server.StreamIdleTimeout, 30*time.Second)
+	if c.Server.MaxBodyBytes == 0 {
+		c.Server.MaxBodyBytes = 1 << 20
+	}
+	for name, m := range c.Models {
+		if m.Strategy == "" {
+			m.Strategy = StrategyOrdered
+			c.Models[name] = m
+		}
+	}
+	r := &c.Resilience
+	if r.MaxRetries == nil {
+		one := 1
+		r.MaxRetries = &one
+	}
+	def(&r.BackoffBase, 50*time.Millisecond)
+	def(&r.BackoffMax, time.Second)
+	if r.RetryBudget.Ratio == 0 {
+		r.RetryBudget.Ratio = 0.1
+	}
+	if r.RetryBudget.MaxTokens == 0 {
+		r.RetryBudget.MaxTokens = 10
+	}
+	b := &r.Breaker
+	if b.Enabled == nil {
+		on := true
+		b.Enabled = &on
+	}
+	def(&b.Window, 10*time.Second)
+	if b.Buckets == 0 {
+		b.Buckets = 10
+	}
+	if b.MinRequests == 0 {
+		b.MinRequests = 10
+	}
+	if b.FailureRate == 0 {
+		b.FailureRate = 0.5
+	}
+	def(&b.Cooldown, 30*time.Second)
+	if b.HalfOpenProbes == 0 {
+		b.HalfOpenProbes = 3
+	}
+}
+
+func (c *Config) validate() error {
+	var errs []error
+	bad := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+
+	if c.Server.RequestTimeout < 0 || c.Server.StreamIdleTimeout < 0 || c.Server.MaxBodyBytes < 0 {
+		bad("server: timeouts and max_body_bytes must not be negative")
+	}
+
+	ids := map[string]bool{}
+	if len(c.Providers) == 0 {
+		bad("providers: at least one is required")
+	}
+	for i, p := range c.Providers {
+		where := fmt.Sprintf("providers[%d] (%s)", i, p.ID)
+		switch {
+		case p.ID == "":
+			bad("providers[%d]: id is required", i)
+		case ids[p.ID]:
+			bad("%s: duplicate id", where)
+		}
+		ids[p.ID] = true
+		switch p.Type {
+		case TypeOpenAICompat, TypeOllama:
+			if p.BaseURL == "" {
+				bad("%s: base_url is required for type %s", where, p.Type)
+			}
+		case TypeGemini:
+		default:
+			bad("%s: type must be %s, %s or %s, got %q", where, TypeOpenAICompat, TypeOllama, TypeGemini, p.Type)
+		}
+		if (p.Type == TypeOllama || p.Type == TypeGemini) && p.Model == "" {
+			bad("%s: model is required for type %s", where, p.Type)
+		}
+		if p.Type == TypeGemini && p.APIKeyEnv == "" {
+			bad("%s: api_key_env is required for type gemini", where)
+		}
+	}
+
+	if len(c.Models) == 0 {
+		bad("models: at least one is required")
+	}
+	names := make([]string, 0, len(c.Models))
+	for name := range c.Models {
+		names = append(names, name)
+	}
+	slices.Sort(names) // errors in a stable order
+	for _, name := range names {
+		m := c.Models[name]
+		if !slices.Contains([]string{StrategyOrdered, StrategyCheapest, StrategyFastest}, m.Strategy) {
+			bad("models.%s: strategy must be ordered, cheapest or fastest, got %q", name, m.Strategy)
+		}
+		if len(m.Candidates) == 0 {
+			bad("models.%s: at least one candidate is required", name)
+		}
+		seen := map[string]bool{}
+		for _, id := range m.Candidates {
+			if !ids[id] {
+				bad("models.%s: candidate %q is not a provider id", name, id)
+			}
+			if seen[id] {
+				bad("models.%s: candidate %q is listed twice", name, id)
+			}
+			seen[id] = true
+		}
+	}
+
+	r := c.Resilience
+	if *r.MaxRetries < 0 {
+		bad("resilience.max_retries must not be negative")
+	}
+	if r.BackoffBase < 0 || r.BackoffMax < r.BackoffBase {
+		bad("resilience: need 0 <= backoff_base <= backoff_max")
+	}
+	if r.RetryBudget.Ratio < 0 || r.RetryBudget.Ratio > 1 || r.RetryBudget.MaxTokens < 0 {
+		bad("resilience.retry_budget: ratio must be in [0, 1] and max_tokens >= 0")
+	}
+	b := r.Breaker
+	if b.Window <= 0 || b.Buckets < 1 || b.Window < time.Duration(b.Buckets)*time.Millisecond {
+		bad("resilience.breaker: window must be positive and at least 1ms per bucket")
+	}
+	if b.MinRequests < 1 || b.HalfOpenProbes < 1 || b.Cooldown <= 0 {
+		bad("resilience.breaker: min_requests and half_open_probes must be >= 1, cooldown > 0")
+	}
+	if b.FailureRate <= 0 || b.FailureRate > 1 {
+		bad("resilience.breaker.failure_rate must be in (0, 1]")
+	}
+	return errors.Join(errs...)
+}
+
+// MicroUSD is an amount of money in millionths of a US dollar (ADR-0012:
+// money is an integer, never a float). In YAML it is written as a decimal
+// such as 0.075, and parsed exactly from its text.
+type MicroUSD int64
+
+// UnmarshalYAML parses the node's literal text, so 0.1 stays exactly
+// 100000 instead of passing through a float64.
+func (m *MicroUSD) UnmarshalYAML(n *yaml.Node) error {
+	v, err := ParseMicroUSD(n.Value)
+	if err != nil {
+		return fmt.Errorf("line %d: %w", n.Line, err)
+	}
+	*m = v
+	return nil
+}
+
+// ParseMicroUSD parses a non-negative decimal with at most 6 decimal places.
+func ParseMicroUSD(s string) (MicroUSD, error) {
+	whole, frac, _ := strings.Cut(s, ".")
+	if whole == "" || len(frac) > 6 || strings.ContainsAny(whole+frac, "+-eE") {
+		return 0, fmt.Errorf("invalid price %q: want a decimal like 0.075, at most 6 decimal places", s)
+	}
+	w, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid price %q", s)
+	}
+	f := int64(0)
+	if frac != "" {
+		f, err = strconv.ParseInt(frac+strings.Repeat("0", 6-len(frac)), 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("invalid price %q", s)
+		}
+	}
+	if w > (1<<62)/1_000_000 {
+		return 0, fmt.Errorf("price %q is too large", s)
+	}
+	return MicroUSD(w*1_000_000 + f), nil
+}

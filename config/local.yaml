@@ -1,0 +1,66 @@
+# Local development config. Start the mocks with:
+#   go run ./cmd/mockllm -addr 127.0.0.1:8081 &   # mock-jp
+#   go run ./cmd/mockllm -addr 127.0.0.1:8082 &   # mock-eu
+#   go run ./cmd/mockllm -addr 127.0.0.1:8083 &   # mock-us
+# API keys are never written here: api_key_env names the environment variable.
+# Prices are illustrative (USD per million tokens) and only steer the
+# "cheapest" strategy; they are not any provider's real price list.
+
+server:
+  addr: 127.0.0.1:8080
+  request_timeout: 30s
+  stream_idle_timeout: 30s
+  max_body_bytes: 1048576
+
+providers:
+  - id: mock-jp
+    type: openai_compat
+    base_url: http://127.0.0.1:8081
+    price: {input_per_mtok: 0.20, output_per_mtok: 0.80}
+  - id: mock-eu
+    type: openai_compat
+    base_url: http://127.0.0.1:8082
+    price: {input_per_mtok: 0.15, output_per_mtok: 0.60}
+  - id: mock-us
+    type: openai_compat
+    base_url: http://127.0.0.1:8083
+    price: {input_per_mtok: 0.10, output_per_mtok: 0.40}
+  - id: ollama
+    type: ollama
+    base_url: http://localhost:11434
+    model: llama3.2:1b
+  - id: gemini
+    type: gemini
+    model: gemini-3.5-flash-lite
+    api_key_env: GEMINI_API_KEY
+
+models:
+  mock-model:            # failover order as written
+    strategy: ordered
+    candidates: [mock-jp, mock-eu, mock-us]
+  mock-cheapest:
+    strategy: cheapest
+    candidates: [mock-jp, mock-eu, mock-us]
+  mock-fastest:
+    strategy: fastest
+    candidates: [mock-jp, mock-eu, mock-us]
+  llama3.2:1b:
+    candidates: [ollama]
+  gemini-3.5-flash-lite:
+    candidates: [gemini]
+  auto:chat:             # task-based route: local first, Gemini as fallback
+    candidates: [ollama, gemini]
+
+resilience:
+  max_retries: 1
+  backoff_base: 50ms
+  backoff_max: 1s
+  retry_budget: {ratio: 0.1, max_tokens: 10}
+  breaker:
+    enabled: true
+    window: 10s
+    buckets: 10
+    min_requests: 10
+    failure_rate: 0.5
+    cooldown: 30s
+    half_open_probes: 3
