@@ -41,6 +41,9 @@ type event struct {
 
 func (e event) isDone() bool { return e.Data == "[DONE]" }
 
+// String keeps failure messages readable: only the data, not the timestamp.
+func (e event) String() string { return e.Data }
+
 // chunk parses the event as a chat chunk; ok is false if it isn't one.
 func (e event) chunk() (c openai.ChatChunk, ok bool) {
 	if e.isDone() || json.Unmarshal([]byte(e.Data), &c) != nil || c.Object != "chat.completion.chunk" {
@@ -90,3 +93,37 @@ func requireCleanEnd(t *testing.T, err error) {
 		t.Fatalf("stream ended with %v, want the gateway to end the response cleanly", err)
 	}
 }
+
+// eventReader reads events one at a time, for tests that act mid-stream.
+type eventReader struct {
+	t *testing.T
+	r *sse.Reader
+}
+
+func newEventReader(t *testing.T, resp *http.Response) *eventReader {
+	t.Helper()
+	if ct := resp.Header.Get("Content-Type"); resp.StatusCode != http.StatusOK || ct != "text/event-stream" {
+		t.Fatalf("status %d, Content-Type %q; want 200 text/event-stream", resp.StatusCode, ct)
+	}
+	return &eventReader{t: t, r: sse.NewReader(resp.Body)}
+}
+
+func (er *eventReader) next() event {
+	er.t.Helper()
+	data, err := er.r.Next()
+	if err != nil {
+		er.t.Fatalf("stream ended early: %v", err)
+	}
+	return event{Data: string(data), At: time.Now()}
+}
+
+func readBody(t *testing.T, resp *http.Response) []byte {
+	t.Helper()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	return b
+}
+
+func decodeJSON(s string, v any) bool { return json.Unmarshal([]byte(s), v) == nil }

@@ -87,16 +87,16 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Stream {
+		s.relayStream(w, r, p, req) // streams have their own two timers (decision 12)
+		return
+	}
+
 	// One deadline for the whole request, across every upstream attempt. It
 	// derives from r.Context(), so a client that disconnects also cancels
 	// the upstream call.
 	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
 	defer cancel()
-
-	if req.Stream {
-		s.relayStream(ctx, w, r, p, req)
-		return
-	}
 
 	resp, err := p.Chat(ctx, req)
 	if err != nil {
