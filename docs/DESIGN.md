@@ -388,6 +388,7 @@ Redis runs with AOF `everysec` so budgets survive a restart. Reconciling budgets
 | `github.com/jackc/pgx/v5` | The de-facto Postgres driver; supports `COPY` for batched log writes. |
 | `github.com/prometheus/client_golang` | Standard exposition format and histograms. |
 | `go.yaml.in/yaml/v3` | No YAML in the stdlib. This is the maintained fork (gopkg.in/yaml.v3 is archived). Strict mode via `KnownFields(true)`. |
+| `go.uber.org/goleak` *(test only)* | Fails a test run if goroutines are left behind (for example after a broken stream), and names the leaked goroutine's stack. Counting `runtime.NumGoroutine()` is flaky and anonymous. *(Decision 10.)* |
 | `pgregory.net/rapid` *(test only)* | Property testing with **shrinking**: a failing random scenario is reduced to a minimal reproduction. Native `go test -fuzz` supports only primitive inputs and doesn't shrink structured scenarios well. *(Decided: adopted, see §10.)* |
 
 Migrations are SQL files embedded with `embed` and applied in order by about 40 lines of our own code (no migration framework).
@@ -419,6 +420,10 @@ If the Gemini free tier disappears, a second local OpenAI-compatible server (suc
 | 6 | `record` (shadow) mode | **In scope** | *Cut it:* small to build, and it gives a safe path for rolling out new policies. It is still on the cut list if we fall behind. |
 | 7 | Request fields the gateway doesn't support (`tools`, `n > 1`, …) | **Reject with `400`** naming the parameter (2026-12-06) | *Ignore them:* the caller believes it asked for tools and gets a plain answer, so the bug appears far from its cause. |
 | 8 | Provider returns 429 and no other candidate is left | **`503` + `Retry-After`** (2026-12-06) | *Pass the 429 through:* the gateway's own limiter uses 429 to mean "you, the tenant, are over your limit". Keeping 429 for that one meaning tells the caller whose limit was hit. |
+| 9 | Ollama adapter API | **Native `/api/chat`** (NDJSON) (2026-12-06) | *Ollama's OpenAI-compatible `/v1`:* the Stage 1 adapter would work almost unchanged, but then only Gemini would exercise format translation, and the native API reports Ollama's own token counts. |
+| 10 | Goroutine-leak check in tests | **`go.uber.org/goleak`**, test only (2026-12-06) | *Compare `runtime.NumGoroutine()`:* no dependency, but flaky (runtime goroutines come and go) and it doesn't say *which* goroutine leaked. |
+| 11 | Default Gemini model | **`gemini-2.5-flash-lite`** (2026-12-06) | *Preview models (`gemini-3-flash-preview`):* can change or disappear without notice. *`gemini-2.5-flash`:* likely stricter free limits, for quality a gateway demo doesn't need. |
+| 12 | Which deadline bounds a stream | **`RequestTimeout` covers only the time until commit**; after commit, the **idle timeout** bounds silence, and the client and `max_tokens` bound length (2026-12-06) | *One deadline for the whole stream:* cuts off a long answer that is flowing normally, which is the opposite of what a deadline is for. |
 
 ---
 
