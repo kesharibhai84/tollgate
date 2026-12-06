@@ -81,11 +81,11 @@ Each component is a Go package with a narrow interface, so it can be unit-tested
 |---|---|---|
 | `internal/api` | HTTP handlers, OpenAI request/response types, SSE writer, error mapping | everything below (wiring only) |
 | `internal/auth` | API key parsing, hash lookup, tenant resolution, small in-memory TTL cache | `store` |
-| `internal/policy` | Loads and validates YAML, owns the atomic policy snapshot, evaluates to a `Decision` | none (pure + file IO) |
+| `internal/policy` | Loads and validates YAML, owns the atomic policy snapshot, evaluates to a `Decision`, and the egress guard (decision 22) | `provider` (interface only) |
 | `internal/router` | **Pure function:** `(Decision, health, stats, request) → []Candidate` | none |
 | `internal/resilience` | Circuit breaker, retry/backoff, retry budget | none |
 | `internal/exec` | Failover executor: walks candidates, applies retries, owns the streaming commit point | `resilience`, `provider` |
-| `internal/provider` | `Provider` interface, typed errors, egress guard; subpackages `openaicompat` (mock and any OpenAI-style API), `ollama`, `gemini` | none |
+| `internal/provider` | `Provider` interface, typed errors; subpackages `openaicompat` (mock and any OpenAI-style API), `ollama`, `gemini` | none |
 | `internal/limits` | Rate limiter and budget, Redis Lua scripts, local fallback | Redis |
 | `internal/cache` | Exact cache (Redis), semantic cache (pgvector), cache-entry policy check | Redis, Postgres, embedder (a `Provider`) |
 | `internal/metering` | Prometheus metrics, cost calculation, async batched request-log writer | Postgres |
@@ -429,6 +429,13 @@ If the Gemini free tier disappears, a second local OpenAI-compatible server (suc
 | 13 | When the YAML config file arrives | **Stage 3, minimal and strict** (providers, models → ordered candidates, prices, resilience); Stage 4 adds tenants and policy to the same file (2026-12-06) | *Go wiring until Stage 4:* every multi-provider test setup and the chaos run would need code changes, and the wiring would be thrown away. |
 | 14 | What trips the circuit breaker | **Error rate over a rolling time window** (bucketed), with a minimum request count, and an injectable clock (2026-12-06) | *N consecutive failures:* one success in between resets the count, so a provider failing 80% of the time may never trip. |
 | 15 | Metrics library, from Stage 3 | **`prometheus/client_golang`** (2026-12-06) | *Stdlib `expvar` first:* no dependency yet, but its JSON isn't Prometheus format, so Stage 6 would redo every metric. |
+| 16 | Where tenant policies live | **One YAML file per tenant in a policy directory** (`policy_dir`, e.g. `config/tenants/`), loaded and swapped **all or nothing**: one bad file keeps the whole last known good snapshot (2026-12-06; replaces decision 13's "same file") | *In the main config file:* reloading would then have to cover providers and models too, which aren't hot-reloaded. Per-tenant files also give per-tenant diffs and code owners. |
+| 17 | Policy fields accepted in Stage 4 | **Only fields that are enforced:** `tenant`, `mode`, `residency`. `limits`, `budget` and `cache` are rejected as unknown until the stage that enforces them (2026-12-06) | *Accept the full schema now:* a tenant could set `requests_per_minute` and believe it's enforced. An accepted but unenforced field is a silent "no restriction". |
+| 18 | How a provider's region is known | **Declared in config:** every provider has a required `region` (2026-12-06) | *Guess from the URL or a lookup:* not knowable for the Gemini free tier (DESIGN §6.4), and a guess is not a basis for a residency guarantee. |
+| 19 | Authentication | **Keys in Postgres, no "auth off" mode.** A TTL cache in each instance: valid keys 30 s, unknown or revoked keys 5 s, bounded in size. If Postgres fails, a cached valid key keeps working for up to 5 min; an uncached key gets `503` (2026-12-06) | *A no-auth mode for local runs:* one config line away from an open gateway. *No cache:* a Postgres round trip on every request. **Cost:** revocation takes up to 30 s to apply. |
+| 20 | 401 responses | **One identical body for missing, malformed, unknown and revoked keys.** Unknown and revoked keys run the same lookup; a malformed key is refused without a lookup (2026-12-06) | *Distinct messages:* tell an attacker which keys exist or were revoked. *Look up malformed keys too:* the format is public, so refusing it early reveals nothing, and it keeps garbage off Postgres. |
+| 21 | A call the egress guard blocks | **Skipped like an open breaker:** not retried, not counted by the breaker, the next allowed candidate is tried. If nothing allowed is left: `403 policy_denied` (2026-12-06) | *Fail the request at once:* a tightening reload would then fail requests that another allowed provider could still serve. |
+| 22 | Where the egress guard lives | **`internal/policy`** (`policy.Guard` wraps a `provider.Provider`) (2026-12-06; §3.1 placed it in `provider`) | *In `provider`:* the guard needs the live policy snapshot, and `provider` stays free of dependencies. |
 
 ---
 
