@@ -424,6 +424,9 @@ If the Gemini free tier disappears, a second local OpenAI-compatible server (suc
 | 10 | Goroutine-leak check in tests | **`go.uber.org/goleak`**, test only (2026-12-06) | *Compare `runtime.NumGoroutine()`:* no dependency, but flaky (runtime goroutines come and go) and it doesn't say *which* goroutine leaked. |
 | 11 | Default Gemini model | **`gemini-3.5-flash-lite`** (2026-12-06; first chosen: `gemini-2.5-flash-lite`) | *`gemini-2.5-flash-lite`:* the original choice (stable, cheapest). Google now answers `404` "no longer available to new users", though `ListModels` still lists it; its error message recommends 3.5 Flash-Lite, which has a stable (non-preview) name and the same "lite" tier. *Preview models:* can change or disappear without notice. |
 | 12 | Which deadline bounds a stream | **`RequestTimeout` covers only the time until commit**; after commit, the **idle timeout** bounds silence, and the client and `max_tokens` bound length (2026-12-06) | *One deadline for the whole stream:* cuts off a long answer that is flowing normally, which is the opposite of what a deadline is for. |
+| 13 | When the YAML config file arrives | **Stage 3, minimal and strict** (providers, models → ordered candidates, prices, resilience); Stage 4 adds tenants and policy to the same file (2026-12-06) | *Go wiring until Stage 4:* every multi-provider test setup and the chaos run would need code changes, and the wiring would be thrown away. |
+| 14 | What trips the circuit breaker | **Error rate over a rolling time window** (bucketed), with a minimum request count, and an injectable clock (2026-12-06) | *N consecutive failures:* one success in between resets the count, so a provider failing 80% of the time may never trip. |
+| 15 | Metrics library, from Stage 3 | **`prometheus/client_golang`** (2026-12-06) | *Stdlib `expvar` first:* no dependency yet, but its JSON isn't Prometheus format, so Stage 6 would redo every metric. |
 
 ---
 
