@@ -97,10 +97,11 @@
 
 **Done when:** a streaming chat works end-to-end against the mock, Ollama and Gemini.
 
-**Results (2026-12-06, in progress: Gemini adapter not done)**
+**Results (2026-12-06)**
 - All 7 stream failure tests pass (`internal/api/handler_stream_failure_test.go`), as does the whole suite in 20 consecutive `-race` runs, with goleak checking the `api` package for leftover goroutines. Before the implementation, 5 failed for the expected reasons. Tests 1 and 5 already passed thanks to Stage 1's context plumbing. Breaking cancellation on purpose made test 5 fail (it hung until the test timeout).
 - **SDKs on the error event:** the official OpenAI Python SDK 3.65.0 and Node SDK 6.49.0 both raise `APIError` when a stream fails after commit (`examples/python/stream_smoke.py`, `examples/node/stream_smoke.mjs`).
-- **End to end:** streaming and non-streaming chats work through the gateway against the mock and a local Ollama (`llama3.2:1b`), including usage in the final chunk with `stream_options.include_usage`. Gemini: see below.
+- **Done-when met:** streaming and non-streaming chats work end to end through the gateway against the mock, a local Ollama (`llama3.2:1b`) and Gemini (`gemini-3.5-flash-lite`, free tier, two manual calls), including usage in the final chunk with `stream_options.include_usage`. The Gemini key is read from the environment and sent only in a header; it appears in no log line or fixture.
+- **Adapters are tested against recorded responses** (`internal/provider/{ollama,gemini}/testdata/`, each with a README saying how they were recorded), so CI never calls a real provider. Two Gemini error bodies (429 with `RetryInfo`, 400 `API_KEY_INVALID`) couldn't be triggered safely on a personal key; those tests use Google's documented error shape and say so.
 - **Bug found by the metric run:** the first k6 run failed about 4% of requests and left about 16,000 sockets in `TIME_WAIT`. Upstream responses were closed before being read to the end, and Go's default client keeps only 2 idle connections per host, so most requests opened a new TCP connection until local ports ran out. Fixed in `4f25a00` (drain before close, 100 idle connections per provider). A regression test counts connections.
 - **Metric** (`k6 run scripts/k6/ttft.js`: 10 VUs, 30 s against the mock directly, then 30 s through the gateway; k6 2.4.0 on the same Apple M5 as both servers; 3 runs, the spread across runs in brackets). TTFT is time to first byte, which for the gateway is the first content token (the commit point):
 
@@ -112,7 +113,7 @@
 
   - **Gateway-added TTFT:** about 0.25 ms at p50 and 0.7 ms at p99, measured against a mock with no artificial delay. Real providers take hundreds of milliseconds to the first token.
   - **Caveat:** the load generator, gateway and mock share one machine, so they compete for CPU. These numbers compare configurations; they don't predict production latency.
-- **Gemini:** blocked. The model chosen in decision 11 (`gemini-2.5-flash-lite`) now returns `404` "no longer available to new users". Calls to the suggested replacements returned `404` with an empty body, except one call without `generationConfig` that returned `200`. No fixtures recorded yet; the adapter is not written.
+- **Gemini model changed** (decision 11): `gemini-2.5-flash-lite` now returns `404` "no longer available to new users", although `ListModels` still lists it. Replaced by `gemini-3.5-flash-lite`, which Google's error message recommends.
 
 ---
 

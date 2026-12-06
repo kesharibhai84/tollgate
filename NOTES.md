@@ -103,7 +103,7 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ### The mock has its own tests
 - **Why:** gateway tests are only as trustworthy as the mock. "The mock counts a cancelled request" is tested by itself, so a passing timeout test really means the gateway cancelled the upstream call.
 
-## Stage 2: streaming (in progress)
+## Stage 2: streaming (done 2026-12-06)
 
 ### The commit point is the first content token, not the first byte
 - **Claim:** chunks without content (the role chunk) are held back; status 200 goes out together with the first token. Before that, failures are HTTP errors; after it, one error event and no `[DONE]` (ADR-0003).
@@ -120,7 +120,13 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 
 ### Testing against recorded responses, not documentation
 - **Claim:** adapter tests replay responses recorded from the real Ollama (`testdata/`, with a README saying how they were made).
-- **Why:** the tests then check what the provider *actually* sends. Recording Gemini caught that the planned model had been withdrawn for new users before a line of adapter code was written.
+- **Why:** the tests then check what the provider *actually* sends. Recording Gemini caught that the planned model had been withdrawn for new users before a line of adapter code was written, and showed things the docs don't make obvious: CRLF line endings, no `[DONE]`, cumulative usage in every event, and a thinking model that can spend a small token budget before writing any text (empty `content`, `MAX_TOKENS`).
+- **Follow-up:** "What about errors you couldn't record?" → the 429-with-`RetryInfo` and invalid-key bodies follow Google's documented error shape, and the test says they weren't recorded. An invalid key comes back as `400 INVALID_ARGUMENT`, and the adapter maps it to `Fatal`, not `Client`: it's our credentials, not the caller's request.
+
+### Gemini adapter details worth defending
+- **Key in a header, never the URL:** Go's `*url.Error` includes the URL, so a key in the query string would end up in error logs.
+- **Thinking tokens count as completion tokens:** Gemini bills them as output, the same way OpenAI counts reasoning tokens in `completion_tokens`. Metering (Stage 6) depends on getting this right.
+- **Several system messages are joined** into Gemini's single `systemInstruction`, and `assistant` becomes Gemini's `model` role.
 
 ### Connection reuse bug found by the load test
 - **Claim:** the first k6 run failed ~4% of requests. Cause: response bodies closed before EOF, plus Go's default of 2 idle connections per host, so a new TCP connection per request and port exhaustion (`TIME_WAIT` ~16k).
@@ -136,4 +142,5 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - **Smoke test showed each request 6 times.** `curl --retry` retries 503/504 answers by itself (and honours `Retry-After`). That was our curl flag, not the gateway, and it showed the mock counting all 6 cancellations.
 - **A mutation test that hangs instead of failing.** Breaking cancellation made the disconnect test's servers unable to shut down (the gateway waited on the frozen mock forever), so the failure only surfaced as a test-binary timeout. Run mutation checks with `go test -timeout 10s`.
 - **Gemini model withdrawn for new users.** `gemini-2.5-flash-lite` still appears in `ListModels` but returns `404` "no longer available to new users". The model list isn't proof that a model can be called.
+- **A zsh trap that looked like a provider outage.** URLs built as `"$B/$M:generateContent"` returned `404` with an empty body, which I first wrote down as "Gemini returning 404 with an empty body". The real cause: in zsh, `$M:g…` and `$M:s…` are *parameter modifiers*, so the variable was rewritten and the URL was wrong. Every call with a literal URL worked. Fix: always brace variables next to a colon (`${M}:generateContent`). Lesson: before blaming the remote side, print the exact request you sent.
 _(filled in during the stages)_
