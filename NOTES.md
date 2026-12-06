@@ -77,6 +77,21 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ### Incoming `X-Request-Id` is ignored
 - **Why:** client-chosen IDs can collide or be used to plant misleading log lines. The gateway generates its own and returns it.
 
+### The request body is decoded twice
+- **Claim:** once into `map[string]json.RawMessage` to find fields outside the allow-list, once into the typed struct.
+- **Why:** `DisallowUnknownFields` names the bad field only inside an error *string*. Parsing that string breaks silently if Go rewords it, and `error.param` must name the field. The cost (one extra parse) will show up in the Stage 1 allocs-per-request benchmark.
+- **Follow-up:** "Isn't that wasteful?" → yes, it's measured, not guessed. If it matters, `encoding/json/v2` reports unknown fields in a structured way.
+
+### Our deadline vs the client leaving, inside the adapter
+- **Claim:** the adapter returns `KindTimeout` when *our* context deadline fired, and plain `context.Canceled` when the client left. It checks `ctx.Err()`, not the transport error text.
+- **Why:** both look like "the request was aborted" on the wire. Only one of them is the provider's fault, and only that one should count against the provider's breaker later (Stage 3).
+
+### Upstream error bodies are read only for logs, with a 2 KiB cap
+- **Why:** the body helps debugging, but it can hold provider internals (test 5 proves none of it reaches the client). The cap stops a huge error page from filling a log line.
+
+### A 200 with zero choices counts as a provider failure (Transient)
+- **Why:** "status 200" doesn't prove the answer is usable. Same reasoning as invalid JSON.
+
 ### The mock has its own tests
 - **Why:** gateway tests are only as trustworthy as the mock. "The mock counts a cancelled request" is tested by itself, so a passing timeout test really means the gateway cancelled the upstream call.
 
@@ -85,4 +100,6 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ## Problems hit
 - **`go vet` fails on a module with no packages** ("no packages to vet"). Fixed with a root `doc.go` containing the package docs, a real file rather than a fake stub.
 - **staticcheck flags test helpers that no test uses yet** (U1000). The failure-test helpers live in their own file and are committed together with the tests that use them, so every commit stays green.
+- **The 413 test takes 0.5 s.** That isn't our timeout. When a handler doesn't read the whole body, Go's HTTP server waits 500 ms before closing the connection, so the 413 response isn't lost to a TCP reset.
+- **Smoke test showed each request 6 times.** `curl --retry` retries 503/504 answers by itself (and honours `Retry-After`). That was our curl flag, not the gateway, and it showed the mock counting all 6 cancellations.
 _(filled in during the stages)_

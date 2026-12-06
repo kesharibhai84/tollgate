@@ -7,10 +7,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"runtime/debug"
+	"strconv"
 	"time"
 
 	"github.com/kesharibhai84/tollgate/internal/openai"
@@ -54,19 +58,39 @@ func (s *Server) handleHealthz(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
-	var req openai.ChatRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		s.fail(w, r, fmt.Errorf("decode request: %w", err))
+	// Refuse oversized bodies while reading, before they fill memory or reach
+	// a provider. MaxBytesReader stops at the limit instead of reading it all.
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes))
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			err = &requestError{status: http.StatusRequestEntityTooLarge,
+				msg: fmt.Sprintf("request body exceeds %d bytes", s.cfg.MaxBodyBytes)}
+		}
+		s.fail(w, r, err)
+		return
+	}
+
+	req, err := decodeChatRequest(body)
+	if err != nil {
+		s.fail(w, r, err)
 		return
 	}
 
 	p := s.models[req.Model]
 	if p == nil {
-		s.fail(w, r, fmt.Errorf("unknown model %q", req.Model))
+		s.fail(w, r, &requestError{status: http.StatusNotFound, param: "model", code: "model_not_found",
+			msg: fmt.Sprintf("the model %q does not exist", req.Model)})
 		return
 	}
 
-	resp, err := p.Chat(r.Context(), &req)
+	// One deadline for the whole request, across every upstream attempt. It
+	// derives from r.Context(), so a client that disconnects also cancels
+	// the upstream call.
+	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
+	defer cancel()
+
+	resp, err := p.Chat(ctx, req)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -74,16 +98,62 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// fail is the single exit for every error path.
-//
-// STAGE 1 (in progress): it deliberately maps everything to 500. The real
-// mapping (400 / 404 / 413 / 502 / 503 / 504, DESIGN.md §5.1) is implemented
-// after the failure tests in handler_failure_test.go are written, so that
-// those tests are seen to fail first.
+// fail is the single exit for every error path. It decides the status code
+// (DESIGN.md §5.1), and makes sure no upstream detail reaches the client:
+// the full error is logged under the request ID, and the client gets that ID.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
-	s.log.ErrorContext(r.Context(), "request failed",
-		"request_id", requestIDFrom(r.Context()), "err", err)
-	writeError(w, http.StatusInternalServerError, openai.ErrTypeServer, "internal error", nil, nil)
+	ctx := r.Context()
+	id := requestIDFrom(ctx)
+
+	var reqErr *requestError
+	if errors.As(err, &reqErr) {
+		// The client's mistake: worth a log line, not an alert.
+		s.log.InfoContext(ctx, "request rejected", "request_id", id, "status", reqErr.status, "err", err)
+		writeError(w, reqErr.status, openai.ErrTypeInvalidRequest, reqErr.msg, optional(reqErr.param), optional(reqErr.code))
+		return
+	}
+
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		// The client went away. Nobody is listening, so write nothing, and
+		// don't log it as an error: impatient users are not an outage.
+		s.log.InfoContext(ctx, "client disconnected", "request_id", id)
+		return
+	}
+
+	status, msg := http.StatusInternalServerError, "internal error"
+	var pErr *provider.Error
+	switch {
+	case errors.As(err, &pErr):
+		switch pErr.Kind {
+		case provider.KindTimeout:
+			status, msg = http.StatusGatewayTimeout, "the upstream provider did not respond in time"
+		case provider.KindRateLimited:
+			// 503, not 429: 429 is kept for "you are over your own limit"
+			// (decision 8). Retry-After is passed on so clients back off.
+			status, msg = http.StatusServiceUnavailable, "the upstream provider is temporarily overloaded; retry later"
+			if pErr.RetryAfter > 0 {
+				w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(pErr.RetryAfter.Seconds()))))
+			}
+		default: // Transient, Client, Fatal: the caller did nothing wrong
+			status, msg = http.StatusBadGateway, "the upstream provider returned an error"
+		}
+		s.log.ErrorContext(ctx, "upstream failed", "request_id", id, "status", status,
+			"provider", pErr.Provider, "kind", pErr.Kind.String(), "upstream_status", pErr.StatusCode, "err", err)
+	case errors.Is(err, context.DeadlineExceeded):
+		status, msg = http.StatusGatewayTimeout, "the request timed out"
+		s.log.ErrorContext(ctx, "request timed out", "request_id", id, "err", err)
+	default:
+		s.log.ErrorContext(ctx, "request failed", "request_id", id, "err", err)
+	}
+	writeError(w, status, openai.ErrTypeServer, msg+" (request id: "+id+")", nil, nil)
+}
+
+// optional turns "" into a JSON null for ErrorBody's Param and Code.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func writeError(w http.ResponseWriter, status int, typ, msg string, param, code *string) {
