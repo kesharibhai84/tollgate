@@ -165,7 +165,7 @@ func do[T any](e *Executor, ctx context.Context, req *openai.ChatRequest,
 			}
 			tried = true
 			start := time.Now()
-			res, err := call(ctx, byID[id])
+			res, err := tryOnce(e, ctx, byID[id], call)
 			if err == nil {
 				record(br, ticket, resilience.Success)
 				e.metrics.attempt(id, "ok")
@@ -218,6 +218,44 @@ func do[T any](e *Executor, ctx context.Context, req *openai.ChatRequest,
 		return zero, "", ErrAllUnavailable
 	}
 	return zero, "", lastErr
+}
+
+// errAttemptTimeout cancels an attempt whose first token didn't arrive in
+// time. It wraps DeadlineExceeded, so adapters classify it as a timeout.
+var errAttemptTimeout = fmt.Errorf("attempt timeout: %w", context.DeadlineExceeded)
+
+// tryOnce makes one call bounded by the per-attempt timeout. The timer runs
+// only until the call returns, which for a stream is its commit point
+// (prefetch has the first token): after that only the API's idle timer
+// judges the stream (decision 12). A stream keeps its attempt context, and
+// releases it when closed.
+func tryOnce[T any](e *Executor, ctx context.Context, p provider.Provider,
+	call func(context.Context, provider.Provider) (T, error)) (T, error) {
+	timeout := e.opts.Resilience.AttemptTimeout
+	if timeout <= 0 {
+		return call(ctx, p)
+	}
+	actx, cancel := context.WithCancelCause(ctx)
+	timer := time.AfterFunc(timeout, func() { cancel(errAttemptTimeout) })
+	res, err := call(actx, p)
+	timer.Stop()
+	if st, ok := any(res).(provider.Stream); ok && err == nil {
+		return any(&cancelOnClose{Stream: st, cancel: cancel}).(T), nil
+	}
+	cancel(nil)
+	return res, err
+}
+
+// cancelOnClose releases a stream's attempt context when it is closed.
+type cancelOnClose struct {
+	provider.Stream
+	cancel context.CancelCauseFunc
+}
+
+func (s *cancelOnClose) Close() error {
+	err := s.Stream.Close()
+	s.cancel(nil)
+	return err
 }
 
 // remaining is the time left before the request's deadline: the context's

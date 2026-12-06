@@ -72,11 +72,15 @@ type Model struct {
 }
 
 type Resilience struct {
-	MaxRetries  *int          `yaml:"max_retries"` // per candidate; a pointer so an explicit 0 isn't replaced by the default
-	BackoffBase time.Duration `yaml:"backoff_base"`
-	BackoffMax  time.Duration `yaml:"backoff_max"`
-	RetryBudget RetryBudget   `yaml:"retry_budget"`
-	Breaker     Breaker       `yaml:"breaker"`
+	MaxRetries *int `yaml:"max_retries"` // per candidate; a pointer so an explicit 0 isn't replaced by the default
+	// AttemptTimeout bounds one attempt's wait for its first token (the whole
+	// answer, for non-streaming requests). When it fires, the attempt counts
+	// as a timeout and the executor retries or fails over (DESIGN.md §6.1).
+	AttemptTimeout time.Duration `yaml:"attempt_timeout"`
+	BackoffBase    time.Duration `yaml:"backoff_base"`
+	BackoffMax     time.Duration `yaml:"backoff_max"`
+	RetryBudget    RetryBudget   `yaml:"retry_budget"`
+	Breaker        Breaker       `yaml:"breaker"`
 }
 
 // RetryBudget caps retries at Ratio of the request rate, plus a burst of
@@ -158,6 +162,7 @@ func (c *Config) applyDefaults() {
 		one := 1
 		r.MaxRetries = &one
 	}
+	def(&r.AttemptTimeout, 10*time.Second)
 	def(&r.BackoffBase, 50*time.Millisecond)
 	def(&r.BackoffMax, time.Second)
 	if r.RetryBudget.Ratio == 0 {
@@ -256,6 +261,9 @@ func (c *Config) validate() error {
 	r := c.Resilience
 	if *r.MaxRetries < 0 {
 		bad("resilience.max_retries must not be negative")
+	}
+	if r.AttemptTimeout < 0 {
+		bad("resilience.attempt_timeout must not be negative")
 	}
 	if r.BackoffBase < 0 || r.BackoffMax < r.BackoffBase {
 		bad("resilience: need 0 <= backoff_base <= backoff_max")
