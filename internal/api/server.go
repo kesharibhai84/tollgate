@@ -20,8 +20,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/kesharibhai84/tollgate/internal/auth"
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/openai"
+	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 )
 
@@ -39,6 +41,11 @@ type Config struct {
 	// is served at GET /metrics.
 	Metrics  prometheus.Registerer
 	Gatherer prometheus.Gatherer
+	// Auth checks API keys, and Policies holds the live tenant policies.
+	// Both are required: there is no unauthenticated or unpoliced mode.
+	Auth          *auth.Authenticator
+	Policies      *policy.Store
+	PolicyMetrics *policy.Metrics // may be nil
 }
 
 // Server serves the OpenAI-compatible API.
@@ -52,9 +59,13 @@ type Server struct {
 
 // New builds a Server that runs requests through ex.
 func New(cfg Config, ex *exec.Executor, log *slog.Logger) *Server {
+	if cfg.Auth == nil || cfg.Policies == nil {
+		panic("api.New: Config.Auth and Config.Policies are required")
+	}
 	s := &Server{cfg: cfg, exec: ex, log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("POST /v1/chat/completions", s.handleChatCompletions)
 	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
+	s.mux.HandleFunc("GET /readyz", s.handleReadyz)
 	if cfg.Metrics != nil {
 		s.requests = prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "tollgate_requests_total",
@@ -78,12 +89,46 @@ func (s *Server) handleHealthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
-	if s.requests != nil {
-		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
-		defer func() { s.requests.WithLabelValues(strconv.Itoa(sw.code)).Inc() }()
-		w = sw
+// handleReadyz reports whether the instance can serve: it can't until a
+// valid policy has been loaded (DESIGN.md §6.4).
+func (s *Server) handleReadyz(w http.ResponseWriter, _ *http.Request) {
+	if s.cfg.Policies.Current() == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not ready", "reason": "no valid policy loaded"})
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
+	sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
+	w = sw
+	if s.requests != nil {
+		defer func() { s.requests.WithLabelValues(strconv.Itoa(sw.code)).Inc() }()
+	}
+	tr := &exec.Trace{}
+	var who auth.Principal
+	var decision policy.Decision
+	defer func() { s.logRequest(r, sw.code, who, decision, tr) }()
+
+	// Who is asking, before reading anything else they sent.
+	who, err := s.cfg.Auth.Authenticate(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	// What their policy allows, pinned for the whole request (DESIGN.md §6.3).
+	snap := s.cfg.Policies.Current()
+	if snap == nil {
+		s.fail(w, r, errPolicyUnavailable)
+		return
+	}
+	decision, err = snap.Evaluate(who.TenantID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	r = r.WithContext(exec.WithTrace(policy.WithDecision(r.Context(), decision), tr))
+
 	// Refuse oversized bodies while reading, before they fill memory or reach
 	// a provider. MaxBytesReader stops at the limit instead of reading it all.
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes))
@@ -110,7 +155,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Stream {
-		s.relayStream(w, r, req) // streams have their own two timers (decision 12)
+		s.relayStream(w, r, req, tr, decision) // streams have their own two timers (decision 12)
 		return
 	}
 
@@ -125,7 +170,30 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	auditHeaders(w, tr, decision)
 	writeJSON(w, http.StatusOK, resp)
+}
+
+var errPolicyUnavailable = errors.New("no valid policy is loaded")
+
+// auditHeaders tell the caller where its request was processed and under
+// which policy version: the residency evidence, per response.
+func auditHeaders(w http.ResponseWriter, tr *exec.Trace, d policy.Decision) {
+	h := w.Header()
+	h.Set("X-Tollgate-Provider", tr.Provider)
+	h.Set("X-Tollgate-Region", tr.Region)
+	h.Set("X-Tollgate-Policy-Version", d.Version())
+	h.Set("X-Tollgate-Attempts", strconv.Itoa(tr.Attempts))
+}
+
+// logRequest writes the one audit line per request (DESIGN.md §6.8): who,
+// what was decided, where it went, and the outcome. No prompt content.
+func (s *Server) logRequest(r *http.Request, status int, who auth.Principal, d policy.Decision, tr *exec.Trace) {
+	s.log.InfoContext(r.Context(), "request",
+		"request_id", requestIDFrom(r.Context()), "status", status,
+		"tenant", who.TenantID, "key_prefix", who.Prefix,
+		"policy_version", d.Version(), "policy_mode", string(d.Mode()),
+		"provider", tr.Provider, "region", tr.Region, "attempts", tr.Attempts)
 }
 
 // fail is the single exit for every error path. It decides the status code
@@ -134,6 +202,42 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	ctx := r.Context()
 	id := requestIDFrom(ctx)
+
+	switch {
+	case errors.Is(err, auth.ErrUnauthorized):
+		// One answer for every rejected key (decision 20).
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		writeError(w, http.StatusUnauthorized, openai.ErrTypeInvalidRequest,
+			"invalid API key", nil, optional("invalid_api_key"))
+		return
+	case errors.Is(err, auth.ErrUnavailable):
+		s.log.ErrorContext(ctx, "key store unavailable", "request_id", id, "err", err)
+		writeError(w, http.StatusServiceUnavailable, openai.ErrTypeServer,
+			"API keys can't be checked right now; retry later (request id: "+id+")", nil, optional("auth_unavailable"))
+		return
+	case errors.Is(err, errPolicyUnavailable):
+		s.cfg.PolicyMetrics.Denied("not_ready")
+		s.log.ErrorContext(ctx, "refused: no valid policy loaded", "request_id", id)
+		writeError(w, http.StatusServiceUnavailable, openai.ErrTypeServer,
+			"the gateway has no valid policy loaded; retry later (request id: "+id+")", nil, optional("policy_unavailable"))
+		return
+	case errors.Is(err, policy.ErrNoPolicy):
+		s.cfg.PolicyMetrics.Denied("no_policy")
+		s.log.WarnContext(ctx, "refused: tenant has no policy", "request_id", id, "err", err)
+		writeError(w, http.StatusForbidden, openai.ErrTypePermission,
+			"no policy is configured for this API key's tenant (request id: "+id+")", nil, optional("no_policy"))
+		return
+	case errors.Is(err, policy.ErrDenied), errors.Is(err, policy.ErrEgressBlocked):
+		reason := "no_allowed_provider"
+		if errors.Is(err, policy.ErrEgressBlocked) {
+			reason = "egress_blocked"
+		}
+		s.cfg.PolicyMetrics.Denied(reason)
+		s.log.WarnContext(ctx, "refused by policy", "request_id", id, "reason", reason, "err", err)
+		writeError(w, http.StatusForbidden, openai.ErrTypePermission,
+			"the tenant's policy allows none of this model's providers (request id: "+id+")", nil, optional("policy_denied"))
+		return
+	}
 
 	var reqErr *requestError
 	if errors.As(err, &reqErr) {

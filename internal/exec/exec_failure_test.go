@@ -65,7 +65,7 @@ func newEnv(t *testing.T, res config.Resilience, ids ...string) *env {
 		srv := httptest.NewServer(m)
 		t.Cleanup(srv.Close)
 		e.mocks[id] = m
-		targets = append(targets, exec.Target{Candidate: router.Candidate{ID: id},
+		targets = append(targets, exec.Target{Candidate: router.Candidate{ID: id}, Region: testRegion,
 			Provider: openaicompat.New(id, srv.URL, "", srv.Client())})
 	}
 	e.ex = exec.New(map[string]exec.Model{"m": {Strategy: config.StrategyOrdered, Targets: targets}},
@@ -81,7 +81,7 @@ func req() *openai.ChatRequest {
 
 func (e *env) chat(t *testing.T) error {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(allowAll(), 5*time.Second)
 	defer cancel()
 	_, err := e.ex.Chat(ctx, req())
 	return err
@@ -143,7 +143,7 @@ func TestNoRetryOrFailoverAfterCommit(t *testing.T) {
 	e := newEnv(t, testResilience(), "a", "b")
 	e.mocks["a"].SetScenario(mockllm.Scenario{FailAfterChunks: mockllm.Chunks(1)})
 
-	st, err := e.ex.Stream(context.Background(), req())
+	st, err := e.ex.Stream(allowAll(), req())
 	if err != nil {
 		t.Fatalf("Stream = %v, want it to commit on a's first token", err)
 	}
@@ -167,7 +167,7 @@ func TestStreamFailureBeforeCommitFailsOver(t *testing.T) {
 	e := newEnv(t, withRetries(testResilience(), 0), "a", "b")
 	e.mocks["a"].SetScenario(mockllm.Scenario{FailAfterChunks: mockllm.Chunks(0)}) // role chunk, then dies
 
-	st, err := e.ex.Stream(context.Background(), req())
+	st, err := e.ex.Stream(allowAll(), req())
 	if err != nil {
 		t.Fatalf("Stream = %v, want b's stream", err)
 	}
@@ -189,7 +189,7 @@ func TestRetryWaitBeyondDeadlineGivesUp(t *testing.T) {
 	res.BackoffBase, res.BackoffMax = 10*time.Second, 10*time.Second // jitter 0.5 → a 5s wait
 	e := newEnv(t, res, "a")
 	e.mocks["a"].SetScenario(mockllm.Scenario{Status: http.StatusInternalServerError})
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(allowAll(), 500*time.Millisecond)
 	defer cancel()
 
 	start := time.Now()
@@ -404,12 +404,12 @@ func TestCheapestCandidateIsTriedFirst(t *testing.T) {
 		mocks[id] = m
 		targets = append(targets, exec.Target{
 			Candidate: router.Candidate{ID: id, Price: config.Price{InputPerMTok: price, OutputPerMTok: price}},
-			Provider:  openaicompat.New(id, srv.URL, "", srv.Client())})
+			Provider:  openaicompat.New(id, srv.URL, "", srv.Client()), Region: testRegion})
 	}
 	ex := exec.New(map[string]exec.Model{"m": {Strategy: config.StrategyCheapest, Targets: targets}},
 		exec.Options{Resilience: testResilience(), Clock: clock.NewFake()})
 
-	if _, err := ex.Chat(context.Background(), req()); err != nil {
+	if _, err := ex.Chat(allowAll(), req()); err != nil {
 		t.Fatal(err)
 	}
 

@@ -39,6 +39,7 @@ func BenchmarkGatewayOverhead(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(validBody))
+		req.Header.Set("Authorization", "Bearer "+testKey.Secret)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, req)
 		if w.Code != http.StatusOK {

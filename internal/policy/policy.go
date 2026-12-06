@@ -124,7 +124,11 @@ type Snapshot struct {
 func NewSnapshot(ps ...*Policy) (*Snapshot, error) {
 	s := &Snapshot{decisions: make(map[string]Decision, len(ps))}
 	canon := make([]Policy, 0, len(ps))
-	for _, p := range ps {
+	for _, orig := range ps {
+		p := *orig
+		if p.Mode == "" {
+			p.Mode = ModeEnforce // the safe default, as in Parse
+		}
 		if err := p.validate(); err != nil {
 			return nil, fmt.Errorf("tenant %q: %w", p.Tenant, err)
 		}
@@ -132,9 +136,6 @@ func NewSnapshot(ps ...*Policy) (*Snapshot, error) {
 			return nil, fmt.Errorf("tenant %q has more than one policy", p.Tenant)
 		}
 		mode := p.Mode
-		if mode == "" {
-			mode = ModeEnforce
-		}
 		d := Decision{tenant: p.Tenant, mode: mode, regions: set(p.Residency.AllowedRegions), deny: set(p.Residency.DenyProviders)}
 		s.decisions[p.Tenant] = d
 		canon = append(canon, Policy{Tenant: p.Tenant, Mode: mode, Residency: Residency{

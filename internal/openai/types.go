@@ -109,6 +109,7 @@ type ErrorBody struct {
 const (
 	ErrTypeInvalidRequest = "invalid_request_error"
 	ErrTypeServer         = "server_error"
+	ErrTypePermission     = "permission_error" // authenticated, but not allowed
 )
 
 // ChatChunk is one server-sent event of a streaming chat completion

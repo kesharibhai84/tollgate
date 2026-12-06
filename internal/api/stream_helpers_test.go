@@ -24,11 +24,7 @@ func streamBody(content string) string {
 // the stream.
 func openStream(t *testing.T, gatewayURL, body string) *http.Response {
 	t.Helper()
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Post(gatewayURL+"/v1/chat/completions", "application/json", strings.NewReader(body))
-	if err != nil {
-		t.Fatalf("POST /v1/chat/completions: %v", err)
-	}
+	resp := send(t, gatewayURL, body, "Bearer "+testKey.Secret)
 	t.Cleanup(func() { resp.Body.Close() })
 	return resp
 }

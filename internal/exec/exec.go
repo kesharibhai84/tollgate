@@ -17,6 +17,7 @@ import (
 	"github.com/kesharibhai84/tollgate/internal/clock"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/openai"
+	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 	"github.com/kesharibhai84/tollgate/internal/resilience"
 	"github.com/kesharibhai84/tollgate/internal/router"
@@ -30,6 +31,21 @@ var ErrAllUnavailable = errors.New("no provider is currently available for this 
 type Target struct {
 	Candidate router.Candidate
 	Provider  provider.Provider
+	Region    string // declared region (decision 18), matched against the tenant's policy
+}
+
+// Trace records what the executor did for one request: the audit fields
+// returned in response headers and logged (DESIGN.md §6.8).
+type Trace struct {
+	Provider, Region string // the provider that served the request
+	Attempts         int    // upstream calls made, including failed ones
+}
+
+type traceKey struct{}
+
+// WithTrace asks the executor to fill tr for the request running in ctx.
+func WithTrace(ctx context.Context, tr *Trace) context.Context {
+	return context.WithValue(ctx, traceKey{}, tr)
 }
 
 // Model is a model name clients can request.
@@ -143,13 +159,30 @@ func do[T any](e *Executor, ctx context.Context, req *openai.ChatRequest,
 	call func(context.Context, provider.Provider) (T, error)) (T, string, error) {
 	var zero T
 	m := e.models[req.Model]
-	e.budget.Deposit()
 
-	cands := make([]router.Candidate, len(m.Targets))
-	byID := make(map[string]provider.Provider, len(m.Targets))
-	for i, t := range m.Targets {
-		cands[i] = t.Candidate
-		byID[t.Candidate.ID] = t.Provider
+	// Policy first (DESIGN.md §6.3, layer 1): only candidates the request's
+	// pinned Decision allows are routed at all. No Decision is a bug, and
+	// the fail-closed answer is to refuse. In record mode every candidate
+	// stays, and the guard counts the calls the policy would have refused.
+	d, ok := policy.DecisionFrom(ctx)
+	if !ok {
+		return zero, "", policy.ErrNoDecision
+	}
+	var cands []router.Candidate
+	byID := make(map[string]Target, len(m.Targets))
+	for _, t := range m.Targets {
+		if d.Mode() == policy.ModeRecord || d.Allows(t.Candidate.ID, t.Region) {
+			cands = append(cands, t.Candidate)
+			byID[t.Candidate.ID] = t
+		}
+	}
+	if len(cands) == 0 {
+		return zero, "", policy.ErrDenied
+	}
+	e.budget.Deposit()
+	tr, _ := ctx.Value(traceKey{}).(*Trace)
+	if tr == nil {
+		tr = &Trace{}
 	}
 	order := router.Order(m.Strategy, cands, estimate(req), e.opts.Latency.Snapshot())
 
@@ -164,15 +197,27 @@ func do[T any](e *Executor, ctx context.Context, req *openai.ChatRequest,
 				break // open (or out of probes): next candidate, with zero calls
 			}
 			tried = true
+			tr.Attempts++
 			start := time.Now()
-			res, err := tryOnce(e, ctx, byID[id], call)
+			res, err := tryOnce(e, ctx, byID[id].Provider, call)
 			if err == nil {
 				record(br, ticket, resilience.Success)
 				e.metrics.attempt(id, "ok")
 				// Time to first token for streams (Stream returns at the
 				// commit point); time to the full answer otherwise.
 				e.opts.Latency.Observe(id, time.Since(start))
+				tr.Provider, tr.Region = id, byID[id].Region
 				return res, id, nil
+			}
+			if errors.Is(err, policy.ErrEgressBlocked) {
+				// The guard refused: a reload tightened the policy since the
+				// request started (decision 21). Like an open breaker: no
+				// retry, no breaker count, next candidate.
+				record(br, ticket, resilience.Ignore)
+				e.metrics.attempt(id, "blocked")
+				tr.Attempts-- // nothing was sent
+				lastErr = err
+				break
 			}
 			if errors.Is(err, context.Canceled) && !isProviderError(err) {
 				record(br, ticket, resilience.Ignore)

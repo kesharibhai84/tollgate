@@ -29,7 +29,7 @@ func gatewayWithBreaker(t *testing.T) (url string, mock *mockllm.Server) {
 	zero, on := 0, true
 	reg := prometheus.NewRegistry()
 	ex := exec.New(map[string]exec.Model{"mock-model": {Strategy: config.StrategyOrdered, Targets: []exec.Target{{
-		Candidate: router.Candidate{ID: "mock"}, Provider: openaicompat.New("mock", mockSrv.URL, "", mockSrv.Client())}}}},
+		Candidate: router.Candidate{ID: "mock"}, Region: testRegion, Provider: openaicompat.New("mock", mockSrv.URL, "", mockSrv.Client())}}}},
 		exec.Options{Clock: clock.NewFake(), Registerer: reg, Resilience: config.Resilience{MaxRetries: &zero,
 			Breaker: config.Breaker{Enabled: &on, Window: 10 * time.Second, Buckets: 10, MinRequests: 2,
 				FailureRate: 0.5, Cooldown: time.Minute, HalfOpenProbes: 1}}})

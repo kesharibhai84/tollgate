@@ -1,7 +1,6 @@
 package exec_test
 
 import (
-	"context"
 	"errors"
 	"io"
 	"testing"
@@ -48,7 +47,7 @@ func TestStreamFrozenBeforeFirstTokenFailsOver(t *testing.T) {
 	e := newEnv(t, res, "a", "b")
 	e.mocks["a"].SetScenario(mockllm.Scenario{HangAfterChunks: mockllm.Chunks(0)}) // role chunk, then nothing
 
-	st, err := e.ex.Stream(context.Background(), req())
+	st, err := e.ex.Stream(allowAll(), req())
 	if err != nil {
 		t.Fatalf("Stream = %v, want b's stream", err)
 	}
@@ -66,7 +65,7 @@ func TestAttemptTimeoutDoesNotCutACommittedStream(t *testing.T) {
 	e := newEnv(t, res, "a")
 	e.mocks["a"].SetScenario(mockllm.Scenario{ChunkDelayMS: 60}) // 4 chunks: ~240ms in total
 
-	st, err := e.ex.Stream(context.Background(), req())
+	st, err := e.ex.Stream(allowAll(), req())
 	if err != nil {
 		t.Fatal(err)
 	}

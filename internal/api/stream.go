@@ -11,6 +11,7 @@ import (
 
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/openai"
+	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 )
 
@@ -41,7 +42,7 @@ const (
 // Two timers bound the stream (decision 12): RequestTimeout until commit,
 // then StreamIdleTimeout for each wait on the provider. A long answer that
 // keeps flowing is never cut off; only silence is.
-func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai.ChatRequest) {
+func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai.ChatRequest, tr *exec.Trace, d policy.Decision) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
 	deadline := time.AfterFunc(s.cfg.RequestTimeout, func() { cancel(errRequestTimeout) })
@@ -60,6 +61,7 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai
 	deadline.Stop()
 	out := newSSEWriter(w, s.cfg.StreamIdleTimeout)
 	defer out.close()
+	auditHeaders(w, tr, d)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)

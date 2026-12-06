@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -10,9 +11,11 @@ import (
 	"time"
 
 	"github.com/kesharibhai84/tollgate/internal/api"
+	"github.com/kesharibhai84/tollgate/internal/auth"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/mockllm"
+	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 	"github.com/kesharibhai84/tollgate/internal/provider/openaicompat"
 	"github.com/kesharibhai84/tollgate/internal/router"
@@ -27,9 +30,57 @@ type testEnv struct {
 	Mock       *mockllm.Server // set its scenario with Mock.SetScenario; read Mock.Stats()
 }
 
-// defaultConfig returns limits small enough to keep tests fast.
+// Every test request is from testTenant, with testKey. The test providers
+// are in testRegion, which testTenant's policy allows.
+const (
+	testTenant = "test-tenant"
+	testRegion = "local"
+)
+
+var (
+	testKey    = mustKey()
+	revokedKey = mustKey() // known to testKeys, but revoked
+)
+
+func mustKey() auth.Key {
+	k, err := auth.GenerateKey()
+	if err != nil {
+		panic(err)
+	}
+	return k
+}
+
+// testKeys is an in-memory key table holding testKey.
+type testKeys struct{}
+
+func (testKeys) LookupKey(_ context.Context, h [32]byte) (auth.Record, error) {
+	switch h {
+	case testKey.Hash:
+		return auth.Record{ID: "key-1", TenantID: testTenant, Prefix: testKey.Prefix}, nil
+	case revokedKey.Hash:
+		return auth.Record{ID: "key-2", TenantID: testTenant, Prefix: revokedKey.Prefix, Revoked: true}, nil
+	}
+	return auth.Record{}, auth.ErrNotFound
+}
+
+// allowTestRegion is a store whose only policy lets testTenant reach testRegion.
+func allowTestRegion() *policy.Store {
+	snap, err := policy.NewSnapshot(&policy.Policy{Tenant: testTenant,
+		Residency: policy.Residency{AllowedRegions: []string{testRegion}}})
+	if err != nil {
+		panic(err)
+	}
+	st := policy.NewStore()
+	st.Set(snap)
+	return st
+}
+
+// defaultConfig returns limits small enough to keep tests fast, the test
+// key table, and a policy that allows the test providers.
 func defaultConfig() api.Config {
-	return api.Config{RequestTimeout: 500 * time.Millisecond, MaxBodyBytes: 64 << 10, StreamIdleTimeout: 300 * time.Millisecond}
+	return api.Config{RequestTimeout: 500 * time.Millisecond, MaxBodyBytes: 64 << 10, StreamIdleTimeout: 300 * time.Millisecond,
+		Auth: auth.New(testKeys{}, auth.Options{TTL: time.Minute, NegativeTTL: time.Second, StaleTTL: time.Minute}),
+		Policies: allowTestRegion()}
 }
 
 // newTestEnv starts a mock and a gateway in front of it. Both are shut down
@@ -52,7 +103,7 @@ func newTestEnv(t *testing.T, cfg api.Config) *testEnv {
 func singleProvider(p provider.Provider) *exec.Executor {
 	zero, off := 0, false
 	return exec.New(map[string]exec.Model{
-		"mock-model": {Strategy: config.StrategyOrdered, Targets: []exec.Target{{Candidate: router.Candidate{ID: p.ID()}, Provider: p}}},
+		"mock-model": {Strategy: config.StrategyOrdered, Targets: []exec.Target{{Candidate: router.Candidate{ID: p.ID()}, Provider: p, Region: testRegion}}},
 	}, exec.Options{Resilience: config.Resilience{MaxRetries: &zero, Breaker: config.Breaker{Enabled: &off}}})
 }
 
@@ -63,15 +114,30 @@ func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard,
 // never answers fails the test instead of hanging it.
 func postChat(t *testing.T, gatewayURL, body string) (*http.Response, []byte) {
 	t.Helper()
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Post(gatewayURL+"/v1/chat/completions", "application/json", strings.NewReader(body))
-	if err != nil {
-		t.Fatalf("POST /v1/chat/completions: %v", err)
-	}
+	resp := send(t, gatewayURL, body, "Bearer "+testKey.Secret)
 	defer resp.Body.Close()
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read response body: %v", err)
 	}
 	return resp, b
+}
+
+// send POSTs body to /v1/chat/completions with the given Authorization
+// header ("" for none) and returns the response with its body open.
+func send(t *testing.T, gatewayURL, body, authorization string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, gatewayURL+"/v1/chat/completions", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if authorization != "" {
+		req.Header.Set("Authorization", authorization)
+	}
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatalf("POST /v1/chat/completions: %v", err)
+	}
+	return resp
 }
