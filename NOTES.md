@@ -103,6 +103,30 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ### The mock has its own tests
 - **Why:** gateway tests are only as trustworthy as the mock. "The mock counts a cancelled request" is tested by itself, so a passing timeout test really means the gateway cancelled the upstream call.
 
+## Stage 2: streaming (in progress)
+
+### The commit point is the first content token, not the first byte
+- **Claim:** chunks without content (the role chunk) are held back; status 200 goes out together with the first token. Before that, failures are HTTP errors; after it, one error event and no `[DONE]` (ADR-0003).
+- **Why:** a provider that accepts the request and dies before any text still gets a proper status code, and Stage 3 can still fail over without the user noticing.
+- **Follow-up:** "Doesn't holding chunks add latency?" → no. The role chunk has no text, and it's sent the instant the first token arrives. Measured gateway-added TTFT: ~0.25 ms p50.
+
+### Two timers instead of one deadline (decision 12)
+- **Claim:** `RequestTimeout` bounds only the wait for the first token. After commit, an idle timer bounds each wait on the provider, and each write gets a deadline.
+- **Why:** a single deadline punishes long answers that are flowing fine. Silence is the real failure signal. The idle timer is stopped while writing to the client, so a slow client is never blamed on the provider.
+- **How the adapter tells them apart:** the gateway cancels with `context.WithCancelCause`, using a cause that wraps `DeadlineExceeded`. The adapter reads `context.Cause`, so a gateway timer is a `Timeout` (provider's fault) and a bare `Canceled` is the client leaving.
+
+### Pull-based `Recv()` streams, not channels (ADR-0002)
+- **Why:** a channel needs a producer goroutine that leaks if the consumer stops reading. `Recv()` gives backpressure for free, and cancellation is just the context. goleak checks the whole `api` package.
+
+### Testing against recorded responses, not documentation
+- **Claim:** adapter tests replay responses recorded from the real Ollama (`testdata/`, with a README saying how they were made).
+- **Why:** the tests then check what the provider *actually* sends. Recording Gemini caught that the planned model had been withdrawn for new users before a line of adapter code was written.
+
+### Connection reuse bug found by the load test
+- **Claim:** the first k6 run failed ~4% of requests. Cause: response bodies closed before EOF, plus Go's default of 2 idle connections per host, so a new TCP connection per request and port exhaustion (`TIME_WAIT` ~16k).
+- **Why it matters:** unit tests passed, because sequentially the leftover bytes usually arrive in the same read. It only showed under concurrency. The regression test makes it deterministic by delaying the end of each response by 20 ms.
+- **Follow-up:** "How did you find it?" → the failure rate was identical across 3 runs (systematic, not noise), the logs showed only transient connect errors, and `netstat` showed the `TIME_WAIT` pile-up. Fix: drain before close, `MaxIdleConnsPerHost = 100`. Result: 0 failures, 4.8× throughput, p50 TTFT 3.3 ms → 0.39 ms.
+
 ---
 
 ## Problems hit
@@ -110,4 +134,6 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - **staticcheck flags test helpers that no test uses yet** (U1000). The failure-test helpers live in their own file and are committed together with the tests that use them, so every commit stays green.
 - **The 413 test takes 0.5 s.** That isn't our timeout. When a handler doesn't read the whole body, Go's HTTP server waits 500 ms before closing the connection, so the 413 response isn't lost to a TCP reset.
 - **Smoke test showed each request 6 times.** `curl --retry` retries 503/504 answers by itself (and honours `Retry-After`). That was our curl flag, not the gateway, and it showed the mock counting all 6 cancellations.
+- **A mutation test that hangs instead of failing.** Breaking cancellation made the disconnect test's servers unable to shut down (the gateway waited on the frozen mock forever), so the failure only surfaced as a test-binary timeout. Run mutation checks with `go test -timeout 10s`.
+- **Gemini model withdrawn for new users.** `gemini-2.5-flash-lite` still appears in `ListModels` but returns `404` "no longer available to new users". The model list isn't proof that a model can be called.
 _(filled in during the stages)_

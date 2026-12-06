@@ -97,7 +97,22 @@
 
 **Done when:** a streaming chat works end-to-end against the mock, Ollama and Gemini.
 
-**Results:** _(to fill)_
+**Results (2026-12-06, in progress: Gemini adapter not done)**
+- All 7 stream failure tests pass (`internal/api/handler_stream_failure_test.go`), as does the whole suite in 20 consecutive `-race` runs, with goleak checking the `api` package for leftover goroutines. Before the implementation, 5 failed for the expected reasons. Tests 1 and 5 already passed thanks to Stage 1's context plumbing. Breaking cancellation on purpose made test 5 fail (it hung until the test timeout).
+- **SDKs on the error event:** the official OpenAI Python SDK 3.65.0 and Node SDK 6.49.0 both raise `APIError` when a stream fails after commit (`examples/python/stream_smoke.py`, `examples/node/stream_smoke.mjs`).
+- **End to end:** streaming and non-streaming chats work through the gateway against the mock and a local Ollama (`llama3.2:1b`), including usage in the final chunk with `stream_options.include_usage`. Gemini: see below.
+- **Bug found by the metric run:** the first k6 run failed about 4% of requests and left about 16,000 sockets in `TIME_WAIT`. Upstream responses were closed before being read to the end, and Go's default client keeps only 2 idle connections per host, so most requests opened a new TCP connection until local ports ran out. Fixed in `4f25a00` (drain before close, 100 idle connections per provider). A regression test counts connections.
+- **Metric** (`k6 run scripts/k6/ttft.js`: 10 VUs, 30 s against the mock directly, then 30 s through the gateway; k6 2.4.0 on the same Apple M5 as both servers; 3 runs, the spread across runs in brackets). TTFT is time to first byte, which for the gateway is the first content token (the commit point):
+
+  | | p50 | p90 | p99 | requests per 30 s |
+  |---|---|---|---|---|
+  | Mock directly (baseline) | 141 µs | 232–234 µs | 431–441 µs | ~1.09 M |
+  | Through the gateway | 389–392 µs | 699–705 µs | 1.15–1.16 ms | ~0.49 M |
+  | Through the gateway, *before the fix* | 3.33–3.35 ms | 4.44–4.50 ms | 7.50–7.56 ms | ~0.10 M, 4% failed |
+
+  - **Gateway-added TTFT:** about 0.25 ms at p50 and 0.7 ms at p99, measured against a mock with no artificial delay. Real providers take hundreds of milliseconds to the first token.
+  - **Caveat:** the load generator, gateway and mock share one machine, so they compete for CPU. These numbers compare configurations; they don't predict production latency.
+- **Gemini:** blocked. The model chosen in decision 11 (`gemini-2.5-flash-lite`) now returns `404` "no longer available to new users". Calls to the suggested replacements returned `404` with an empty body, except one call without `generationConfig` that returned `200`. No fixtures recorded yet; the adapter is not written.
 
 ---
 
