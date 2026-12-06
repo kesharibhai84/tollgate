@@ -1,0 +1,31 @@
+# Chaos experiment config (scripts/chaos/run.sh). Identical for breaker
+# on/off except resilience.breaker.enabled. attempt_timeout is short so a
+# hung primary is detected in 1s.
+server:
+  addr: 127.0.0.1:8080
+  request_timeout: 10s
+
+providers:
+  - {id: mock-jp, type: openai_compat, base_url: "http://127.0.0.1:8081"}
+  - {id: mock-eu, type: openai_compat, base_url: "http://127.0.0.1:8082"}
+  - {id: mock-us, type: openai_compat, base_url: "http://127.0.0.1:8083"}
+
+models:
+  mock-model:
+    strategy: ordered
+    candidates: [mock-jp, mock-eu, mock-us]
+
+resilience:
+  max_retries: 1
+  attempt_timeout: 1s
+  backoff_base: 50ms
+  backoff_max: 1s
+  retry_budget: {ratio: 0.1, max_tokens: 10}
+  breaker:
+    enabled: true
+    window: 10s
+    buckets: 10
+    min_requests: 10
+    failure_rate: 0.5
+    cooldown: 30s
+    half_open_probes: 3
