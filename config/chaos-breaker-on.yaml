@@ -6,9 +6,9 @@ server:
   request_timeout: 10s
 
 providers:
-  - {id: mock-jp, type: openai_compat, base_url: "http://127.0.0.1:8081"}
-  - {id: mock-eu, type: openai_compat, base_url: "http://127.0.0.1:8082"}
-  - {id: mock-us, type: openai_compat, base_url: "http://127.0.0.1:8083"}
+  - {id: mock-jp, type: openai_compat, region: jp, base_url: "http://127.0.0.1:8081"}
+  - {id: mock-eu, type: openai_compat, region: eu, base_url: "http://127.0.0.1:8082"}
+  - {id: mock-us, type: openai_compat, region: us, base_url: "http://127.0.0.1:8083"}
 
 models:
   mock-model:
@@ -29,3 +29,6 @@ resilience:
     failure_rate: 0.5
     cooldown: 30s
     half_open_probes: 3
+
+policy:
+  dir: tenants

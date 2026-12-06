@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +27,26 @@ type Config struct {
 	Providers  []Provider       `yaml:"providers"`
 	Models     map[string]Model `yaml:"models"`
 	Resilience Resilience       `yaml:"resilience"`
+	Policy     Policy           `yaml:"policy"`
+	Auth       Auth             `yaml:"auth"`
+}
+
+// Policy says where the tenant policy files are (decision 16).
+type Policy struct {
+	// Dir holds one <tenant>.yaml per tenant. A relative path is relative to
+	// the config file's directory, so the gateway can be started from anywhere.
+	Dir string `yaml:"dir"`
+	// ReloadInterval is how often the directory is checked for changes
+	// (SIGHUP also triggers a reload).
+	ReloadInterval time.Duration `yaml:"reload_interval"`
+}
+
+// Auth configures API key checks (decision 19).
+type Auth struct {
+	DatabaseURLEnv   string        `yaml:"database_url_env"`   // environment variable holding the Postgres URL; never the URL itself
+	CacheTTL         time.Duration `yaml:"cache_ttl"`          // how long a valid key is trusted without asking Postgres
+	NegativeCacheTTL time.Duration `yaml:"negative_cache_ttl"` // how long an unknown or revoked key is remembered
+	StaleTTL         time.Duration `yaml:"stale_ttl"`          // how long a cached valid key keeps working while Postgres fails
 }
 
 type Server struct {
@@ -48,7 +70,10 @@ type Provider struct {
 	BaseURL   string `yaml:"base_url"`    // gemini: optional, defaults to the public API
 	Model     string `yaml:"model"`       // upstream model name; required for ollama and gemini
 	APIKeyEnv string `yaml:"api_key_env"` // name of the environment variable holding the key; never the key itself
-	Price     Price  `yaml:"price"`
+	// Region is where the provider processes requests, as declared by the
+	// operator (decision 18). Residency policies match on it.
+	Region string `yaml:"region"`
+	Price  Price  `yaml:"price"`
 }
 
 // Price is what a provider charges, per million tokens.
@@ -112,6 +137,9 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	if !filepath.IsAbs(cfg.Policy.Dir) {
+		cfg.Policy.Dir = filepath.Join(filepath.Dir(path), cfg.Policy.Dir)
+	}
 	return cfg, nil
 }
 
@@ -171,6 +199,13 @@ func (c *Config) applyDefaults() {
 	if r.RetryBudget.MaxTokens == 0 {
 		r.RetryBudget.MaxTokens = 10
 	}
+	def(&c.Policy.ReloadInterval, 5*time.Second)
+	if c.Auth.DatabaseURLEnv == "" {
+		c.Auth.DatabaseURLEnv = "DATABASE_URL"
+	}
+	def(&c.Auth.CacheTTL, 30*time.Second)
+	def(&c.Auth.NegativeCacheTTL, 5*time.Second)
+	def(&c.Auth.StaleTTL, 5*time.Minute)
 	b := &r.Breaker
 	if b.Enabled == nil {
 		on := true
@@ -228,6 +263,9 @@ func (c *Config) validate() error {
 		if p.Type == TypeGemini && p.APIKeyEnv == "" {
 			bad("%s: api_key_env is required for type gemini", where)
 		}
+		if !validName.MatchString(p.Region) {
+			bad("%s: region is required: lowercase letters, digits and dashes, like jp or us-east (got %q)", where, p.Region)
+		}
 	}
 
 	if len(c.Models) == 0 {
@@ -281,8 +319,22 @@ func (c *Config) validate() error {
 	if b.FailureRate <= 0 || b.FailureRate > 1 {
 		bad("resilience.breaker.failure_rate must be in (0, 1]")
 	}
+
+	if c.Policy.Dir == "" {
+		bad("policy.dir is required: without policies no request can be served")
+	}
+	if c.Policy.ReloadInterval < time.Second {
+		bad("policy.reload_interval must be at least 1s")
+	}
+	a := c.Auth
+	if a.CacheTTL < 0 || a.NegativeCacheTTL < 0 || a.StaleTTL < a.CacheTTL {
+		bad("auth: TTLs must not be negative, and stale_ttl must be >= cache_ttl")
+	}
 	return errors.Join(errs...)
 }
+
+// validName is the shape of region names (and tenant names in policies).
+var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // MicroUSD is an amount of money in millionths of a US dollar (ADR-0012:
 // money is an integer, never a float). In YAML it is written as a decimal

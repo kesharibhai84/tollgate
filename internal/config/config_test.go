@@ -13,9 +13,12 @@ providers:
   - id: mock-jp
     type: openai_compat
     base_url: http://127.0.0.1:8081
+    region: jp
 models:
   chat-default:
     candidates: [mock-jp]
+policy:
+  dir: tenants
 `
 
 func parse(t *testing.T, yml string) (*config.Config, error) {
@@ -32,6 +35,9 @@ func TestDefaults(t *testing.T) {
 	if *r.MaxRetries != 1 || r.BackoffBase != 50*time.Millisecond || r.RetryBudget.Ratio != 0.1 ||
 		!*r.Breaker.Enabled || r.Breaker.MinRequests != 10 || r.Breaker.Cooldown != 30*time.Second {
 		t.Errorf("resilience defaults = %+v (breaker %+v)", r, r.Breaker)
+	}
+	if cfg.Policy.ReloadInterval != 5*time.Second || cfg.Auth.DatabaseURLEnv != "DATABASE_URL" || cfg.Auth.CacheTTL != 30*time.Second {
+		t.Errorf("policy or auth defaults wrong: %+v %+v", cfg.Policy, cfg.Auth)
 	}
 	if cfg.Models["chat-default"].Strategy != config.StrategyOrdered || cfg.Server.RequestTimeout != 30*time.Second {
 		t.Errorf("model or server defaults wrong: %+v %+v", cfg.Models, cfg.Server)
@@ -54,9 +60,12 @@ func TestRejected(t *testing.T) {
 		"typo in a field name":   {minimal + "resilience:\n  max_retires: 3\n", "max_retires"},
 		"unknown candidate":      {strings.Replace(minimal, "[mock-jp]", "[mock-jp, mock-xx]", 1), `"mock-xx" is not a provider id`},
 		"duplicate candidate":    {strings.Replace(minimal, "[mock-jp]", "[mock-jp, mock-jp]", 1), "listed twice"},
-		"bad strategy":           {minimal + "    strategy: random\n", "strategy must be"},
+		"bad strategy":           {strings.Replace(minimal, "    candidates: [mock-jp]\n", "    candidates: [mock-jp]\n    strategy: random\n", 1), "strategy must be"},
 		"bad provider type":      {strings.Replace(minimal, "openai_compat", "openai", 1), "type must be"},
-		"gemini without key env": {strings.Replace(minimal, "models:", "  - id: g\n    type: gemini\n    model: m\nmodels:", 1), "api_key_env is required"},
+		"gemini without key env": {strings.Replace(minimal, "models:", "  - id: g\n    type: gemini\n    model: m\n    region: global\nmodels:", 1), "api_key_env is required"},
+		"provider without region": {strings.Replace(minimal, "    region: jp\n", "", 1), "region is required"},
+		"region with capitals":    {strings.Replace(minimal, "region: jp", "region: JP", 1), "region is required"},
+		"no policy dir":           {strings.Replace(minimal, "policy:\n  dir: tenants\n", "", 1), "policy.dir is required"},
 		"failure rate above 1":   {minimal + "resilience:\n  breaker:\n    failure_rate: 1.5\n", "failure_rate"},
 		"two documents":          {minimal + "---\n" + minimal, "single YAML document"},
 		"empty":                  {"", "empty"},
