@@ -6,11 +6,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kesharibhai84/tollgate/internal/openai"
+	"github.com/kesharibhai84/tollgate/internal/provider"
 )
 
 // Client calls one OpenAI-compatible upstream.
@@ -33,9 +39,9 @@ func (c *Client) ID() string { return c.id }
 
 // Chat implements provider.Provider.
 //
-// STAGE 1 (in progress): only the success path is implemented. Classifying
-// failures into provider.Error kinds is written after the failure tests in
-// internal/api/handler_failure_test.go exist.
+// Every upstream failure comes back as a *provider.Error with a Kind, except
+// cancellation by the client, which comes back as context.Canceled so the API
+// layer can tell "the client left" apart from "the provider failed".
 func (c *Client) Chat(ctx context.Context, req *openai.ChatRequest) (*openai.ChatResponse, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -52,16 +58,89 @@ func (c *Client) Chat(ctx context.Context, req *openai.ChatRequest) (*openai.Cha
 
 	resp, err := c.http.Do(httpReq)
 	if err != nil {
-		return nil, err
+		return nil, c.transportError(ctx, 0, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("upstream returned status %d", resp.StatusCode)
+		// The body is read only for our logs (it can hold provider internals,
+		// so it never reaches the client), and only up to a small cap.
+		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
+		e := &provider.Error{
+			Provider:   c.id,
+			Kind:       kindForStatus(resp.StatusCode),
+			StatusCode: resp.StatusCode,
+			Err:        fmt.Errorf("upstream status %d: %s", resp.StatusCode, bytes.TrimSpace(snippet)),
+		}
+		if e.Kind == provider.KindRateLimited {
+			e.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+		}
+		return nil, e
 	}
+
 	var out openai.ChatResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("decode upstream response: %w", err)
+		// A deadline or cancellation can also strike while the body is read.
+		return nil, c.transportError(ctx, resp.StatusCode, fmt.Errorf("decode upstream response: %w", err))
+	}
+	if len(out.Choices) == 0 {
+		return nil, &provider.Error{Provider: c.id, Kind: provider.KindTransient, StatusCode: resp.StatusCode,
+			Err: errors.New("upstream response has no choices")}
 	}
 	return &out, nil
+}
+
+// maxErrorBodyBytes caps how much of an upstream error body is kept for logs.
+const maxErrorBodyBytes = 2 << 10
+
+// transportError classifies a failure where no usable response arrived:
+// network errors, our deadline, the client leaving, or an unreadable body.
+func (c *Client) transportError(ctx context.Context, status int, err error) error {
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
+		return ctx.Err() // the client went away: not a provider failure
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return &provider.Error{Provider: c.id, Kind: provider.KindTimeout, StatusCode: status, Err: err}
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return &provider.Error{Provider: c.id, Kind: provider.KindTimeout, StatusCode: status, Err: err}
+	}
+	// Connection refused or reset, or a body that isn't valid JSON: the
+	// provider is unhealthy, and another attempt (or provider) may succeed.
+	return &provider.Error{Provider: c.id, Kind: provider.KindTransient, StatusCode: status, Err: err}
+}
+
+// kindForStatus maps a non-200 upstream status to a Kind (DESIGN.md §5.1).
+func kindForStatus(status int) provider.Kind {
+	switch {
+	case status == http.StatusTooManyRequests:
+		return provider.KindRateLimited
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		return provider.KindFatal
+	case status == http.StatusRequestTimeout:
+		return provider.KindTimeout
+	case status >= 400 && status < 500:
+		return provider.KindClient
+	default: // 5xx, and anything unexpected such as a 3xx
+		return provider.KindTransient
+	}
+}
+
+// parseRetryAfter reads a Retry-After header, which is either a number of
+// seconds or an HTTP date. It returns 0 when the header is absent or invalid.
+func parseRetryAfter(v string, now time.Time) time.Duration {
+	if v == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(v); err == nil {
+		if secs < 0 {
+			return 0
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if t, err := http.ParseTime(v); err == nil && t.After(now) {
+		return t.Sub(now)
+	}
+	return 0
 }
