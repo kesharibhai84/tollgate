@@ -9,11 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/provider"
@@ -153,81 +150,10 @@ func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) 
 	return resp, nil
 }
 
-// statusError turns a non-200 response into a *provider.Error. The body is
-// read only for our logs (it can hold provider internals, so it never
-// reaches the client), and only up to a small cap.
 func (c *Client) statusError(resp *http.Response) error {
-	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-	e := &provider.Error{
-		Provider:   c.id,
-		Kind:       kindForStatus(resp.StatusCode),
-		StatusCode: resp.StatusCode,
-		Err:        fmt.Errorf("upstream status %d: %s", resp.StatusCode, bytes.TrimSpace(snippet)),
-	}
-	if e.Kind == provider.KindRateLimited {
-		e.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
-	}
-	return e
+	return provider.StatusError(c.id, resp)
 }
 
-// maxErrorBodyBytes caps how much of an upstream error body is kept for logs.
-const maxErrorBodyBytes = 2 << 10
-
-// transportError classifies a failure where no usable response arrived:
-// network errors, our deadline, the client leaving, or an unreadable body.
-//
-// The context's cause, not its Err, decides between timeout and departure:
-// the gateway cancels streams with a cause that wraps
-// context.DeadlineExceeded when one of its own timers fires (Err is then
-// context.Canceled), while a client hanging up leaves context.Canceled.
 func (c *Client) transportError(ctx context.Context, status int, err error) error {
-	if ctx.Err() != nil {
-		cause := context.Cause(ctx)
-		if errors.Is(cause, context.DeadlineExceeded) {
-			return &provider.Error{Provider: c.id, Kind: provider.KindTimeout, StatusCode: status,
-				Err: fmt.Errorf("%w (%v)", err, cause)}
-		}
-		return context.Canceled // the client went away: not a provider failure
-	}
-	var ne net.Error
-	if errors.As(err, &ne) && ne.Timeout() {
-		return &provider.Error{Provider: c.id, Kind: provider.KindTimeout, StatusCode: status, Err: err}
-	}
-	// Connection refused or reset, or a body that isn't valid JSON: the
-	// provider is unhealthy, and another attempt (or provider) may succeed.
-	return &provider.Error{Provider: c.id, Kind: provider.KindTransient, StatusCode: status, Err: err}
-}
-
-// kindForStatus maps a non-200 upstream status to a Kind (DESIGN.md §5.1).
-func kindForStatus(status int) provider.Kind {
-	switch {
-	case status == http.StatusTooManyRequests:
-		return provider.KindRateLimited
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return provider.KindFatal
-	case status == http.StatusRequestTimeout:
-		return provider.KindTimeout
-	case status >= 400 && status < 500:
-		return provider.KindClient
-	default: // 5xx, and anything unexpected such as a 3xx
-		return provider.KindTransient
-	}
-}
-
-// parseRetryAfter reads a Retry-After header, which is either a number of
-// seconds or an HTTP date. It returns 0 when the header is absent or invalid.
-func parseRetryAfter(v string, now time.Time) time.Duration {
-	if v == "" {
-		return 0
-	}
-	if secs, err := strconv.Atoi(v); err == nil {
-		if secs < 0 {
-			return 0
-		}
-		return time.Duration(secs) * time.Second
-	}
-	if t, err := http.ParseTime(v); err == nil && t.After(now) {
-		return t.Sub(now)
-	}
-	return 0
+	return provider.TransportError(ctx, c.id, status, err)
 }
