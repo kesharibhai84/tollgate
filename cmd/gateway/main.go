@@ -33,13 +33,14 @@ func run(log *slog.Logger) error {
 	addr := flag.String("addr", ":8080", "listen address")
 	mockURL := flag.String("mock-url", "http://localhost:8081", "base URL of the mock provider")
 	timeout := flag.Duration("request-timeout", 30*time.Second, "deadline for one client request, across all upstream attempts")
+	idle := flag.Duration("stream-idle-timeout", 30*time.Second, "end a stream when the provider sends nothing for this long")
 	flag.Parse()
 
 	upstream := &http.Client{} // no Timeout: deadlines come from each request's context
 	models := map[string]provider.Provider{
 		"mock-model": openaicompat.New("mock", *mockURL, "", upstream),
 	}
-	gw := api.New(api.Config{RequestTimeout: *timeout, MaxBodyBytes: 1 << 20}, models, log)
+	gw := api.New(api.Config{RequestTimeout: *timeout, MaxBodyBytes: 1 << 20, StreamIdleTimeout: *idle}, models, log)
 
 	srv := &http.Server{
 		Addr:    *addr,

@@ -26,7 +26,7 @@ type testEnv struct {
 
 // defaultConfig returns limits small enough to keep tests fast.
 func defaultConfig() api.Config {
-	return api.Config{RequestTimeout: 500 * time.Millisecond, MaxBodyBytes: 64 << 10}
+	return api.Config{RequestTimeout: 500 * time.Millisecond, MaxBodyBytes: 64 << 10, StreamIdleTimeout: 300 * time.Millisecond}
 }
 
 // newTestEnv starts a mock and a gateway in front of it. Both are shut down

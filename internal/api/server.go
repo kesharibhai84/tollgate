@@ -28,6 +28,9 @@ type Config struct {
 	RequestTimeout time.Duration
 	// MaxBodyBytes caps the request body size.
 	MaxBodyBytes int64
+	// StreamIdleTimeout ends a stream when the provider sends nothing for
+	// this long after the stream has started (DESIGN.md §6.1).
+	StreamIdleTimeout time.Duration
 }
 
 // Server serves the OpenAI-compatible API.
@@ -89,6 +92,11 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// the upstream call.
 	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
 	defer cancel()
+
+	if req.Stream {
+		s.relayStream(ctx, w, r, p, req)
+		return
+	}
 
 	resp, err := p.Chat(ctx, req)
 	if err != nil {
