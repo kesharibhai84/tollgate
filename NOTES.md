@@ -53,7 +53,7 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ### Local dependencies bind to 127.0.0.1 only
 - **Why:** dev passwords live in `.env.example`, so Redis and Postgres must never be reachable from the network.
 
-## Stage 1: skeleton and mock (in progress)
+## Stage 1: skeleton and mock (done 2026-12-06)
 
 ### Unsupported request fields are rejected, not ignored
 - **Claim:** an allow-list of fields. `tools` or `n: 2` gets `400` with `error.param` naming the field.
@@ -80,7 +80,15 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 ### The request body is decoded twice
 - **Claim:** once into `map[string]json.RawMessage` to find fields outside the allow-list, once into the typed struct.
 - **Why:** `DisallowUnknownFields` names the bad field only inside an error *string*. Parsing that string breaks silently if Go rewords it, and `error.param` must name the field. The cost (one extra parse) will show up in the Stage 1 allocs-per-request benchmark.
-- **Follow-up:** "Isn't that wasteful?" → yes, it's measured, not guessed. If it matters, `encoding/json/v2` reports unknown fields in a structured way.
+- **Measured:** 1.2 µs / 16 allocs versus 0.57 µs / 5 allocs for a single pass. That's about 0.6 µs and 11 allocs per request, roughly a quarter of the gateway's own 2.6 µs per request (PLAN.md Stage 1 results).
+- **Follow-up:** "Isn't that wasteful?" → it's measured, not guessed: well under a microsecond, against provider calls that take hundreds of milliseconds. If it ever matters, `encoding/json/v2` reports unknown fields in a structured way.
+
+### The overhead benchmark uses a stub provider, not the mock over HTTP
+- **Why:** an in-process mock server would add *its own* allocations to the same benchmark (same process), plus HTTP client cost, and blur what's ours. The stub isolates the gateway's work. End-to-end latency, including network, is k6's job (Stage 7).
+- **Caveat stated with the number:** the benchmark also builds the `httptest` request and recorder each iteration, so 2.6 µs / 40 allocs is an upper bound.
+
+### The SDK smoke test checks errors, not just success
+- **Why:** "OpenAI-compatible" really means existing client code keeps working, including `except openai.NotFoundError`. The script checks that the official SDK turns our errors into its own exception types, with `code` and `param` set.
 
 ### Our deadline vs the client leaving, inside the adapter
 - **Claim:** the adapter returns `KindTimeout` when *our* context deadline fired, and plain `context.Canceled` when the client left. It checks `ctx.Err()`, not the transport error text.

@@ -58,7 +58,20 @@
 
 **Done when:** the OpenAI Python SDK, pointed at the gateway, gets a completion from the mock.
 
-**Results:** _(to fill)_
+**Results (2026-12-06)**
+- All 9 failure tests pass (`internal/api/handler_failure_test.go`). They were run against the unimplemented code first, and each failed for the expected reason. The whole suite passed 20 consecutive runs with `-race` (the deadline test depends on timing). Extra adapter tests in `internal/provider/openaicompat/client_test.go` cover 401/403/400, connection refused, deadline vs cancel, and both forms of `Retry-After`.
+- CI green on `ab71347`: https://github.com/kesharibhai84/tollgate/actions/runs/47620150649
+- **Done-when met:** `examples/python/sdk_smoke.py` with the official `openai` Python SDK 3.65.0 gets a completion through the gateway. Gateway errors also map to the SDK's own exceptions: unknown model → `NotFoundError` with `code="model_not_found"`; `n=2` → `BadRequestError` with `param="n"`.
+- **Metric** (`go test -run '^$' -bench . -count 6 ./internal/api/`, Go 1.27.0, Apple M5; spread across the 6 runs in brackets):
+
+  | Benchmark | ns/op | B/op | allocs/op |
+  |---|---|---|---|
+  | `GatewayOverhead`: full handler chain, stub provider, no network | 2,584–2,631 | 8,442 | 40 |
+  | `DecodeChatRequest`: our allow-list pass + typed pass + validation | 1,194–1,234 | 880 | 16 |
+  | `DecodeSinglePass`: a plain `json.Unmarshal`, for comparison | 568–575 | 304 | 5 |
+
+  - **What `GatewayOverhead` includes:** building the `httptest` request and recorder each iteration. It's an upper bound on the gateway's own cost, not a pure number. It doesn't cover network or upstream HTTP; k6 measures those in Stage 7.
+  - **Cost of the two-pass decode (decision 7):** about 0.6 µs and 11 allocations per request, roughly a quarter of `GatewayOverhead`. That's kept for now. `encoding/json/v2` is the way out if it ever matters.
 
 ---
 
