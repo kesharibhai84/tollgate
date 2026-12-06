@@ -1,10 +1,14 @@
 // Command mockllm runs the controllable OpenAI-compatible mock provider.
 //
-//	PUT /admin/scenario  {"latency_ms":200,"status":0,"retry_after":"","hang":false,"raw_body":""}
+//	PUT /admin/scenario  {"latency_ms":200,"status":0,"retry_after":"","hang":false,"raw_body":"",
+//	                      "ttft_ms":0,"chunk_delay_ms":0,"fail_after_chunks":null,
+//	                      "hang_after_chunks":null,"malformed_after_chunks":null}
 //	GET /admin/stats
 //
-// Calling it directly, X-Mock-Latency-Ms, X-Mock-Status, X-Mock-Retry-After
-// and X-Mock-Hang override the scenario for one request.
+// Calling it directly, X-Mock-Latency-Ms, X-Mock-Status, X-Mock-Retry-After,
+// X-Mock-Hang, X-Mock-TTFT-Ms, X-Mock-Chunk-Delay-Ms, X-Mock-Fail-After-Chunks,
+// X-Mock-Hang-After-Chunks and X-Mock-Malformed-After-Chunks override the
+// scenario for one request.
 package main
 
 import (
