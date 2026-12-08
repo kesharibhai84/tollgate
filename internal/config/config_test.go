@@ -107,3 +107,22 @@ func TestPriceFromYAMLKeepsItsDecimalText(t *testing.T) {
 		t.Errorf("price = %+v, want 100000 / 400000 micro-USD", p)
 	}
 }
+
+func TestCostIsExactAndRoundsUp(t *testing.T) {
+	p := config.Price{InputPerMTok: 150_000, OutputPerMTok: 600_000} // $0.15 and $0.60 per million
+	cases := []struct {
+		in, out int64
+		want    config.MicroUSD
+	}{
+		{0, 0, 0},
+		{1_000_000, 0, 150_000},
+		{0, 1_000_000, 600_000},
+		{1000, 500, 450}, // 1000 × 0.15 µ$ + 500 × 0.60 µ$
+		{1, 0, 1},        // 0.15 µ$ rounds up to 1, never down to free
+	}
+	for _, c := range cases {
+		if got := p.Cost(c.in, c.out); got != c.want {
+			t.Errorf("Cost(%d, %d) = %d, want %d", c.in, c.out, got, c.want)
+		}
+	}
+}

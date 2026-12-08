@@ -32,3 +32,6 @@ resilience:
 
 policy:
   dir: tenants
+
+limits:
+  expected_instances: 1

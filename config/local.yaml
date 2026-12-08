@@ -81,3 +81,11 @@ auth:
   cache_ttl: 30s
   negative_cache_ttl: 5s
   stale_ttl: 5m
+
+redis:
+  url_env: REDIS_URL     # rate limits and budgets, shared by all instances
+  timeout: 50ms          # slower than this counts as down (decision 29)
+
+limits:
+  expected_instances: 1  # the fallback limiter allows rate / this while Redis is down
+  budget_reservation_ttl: 10m

@@ -29,6 +29,25 @@ type Config struct {
 	Resilience Resilience       `yaml:"resilience"`
 	Policy     Policy           `yaml:"policy"`
 	Auth       Auth             `yaml:"auth"`
+	Redis      Redis            `yaml:"redis"`
+	Limits     Limits           `yaml:"limits"`
+}
+
+// Redis is where rate limits and budgets are shared (DESIGN.md §6.2).
+type Redis struct {
+	URLEnv  string        `yaml:"url_env"` // environment variable holding the Redis URL
+	Timeout time.Duration `yaml:"timeout"` // per call; a slower Redis counts as down (decision 29)
+}
+
+// Limits configures rate limiting and budgets.
+type Limits struct {
+	// ExpectedInstances divides a tenant's rate limit for the in-process
+	// fallback used while Redis is down (ADR-0007), so N instances together
+	// still allow about the configured rate.
+	ExpectedInstances int `yaml:"expected_instances"`
+	// BudgetReservationTTL is how long a budget reservation lives if its
+	// request never reconciles it, for example because the instance crashed.
+	BudgetReservationTTL time.Duration `yaml:"budget_reservation_ttl"`
 }
 
 // Policy says where the tenant policy files are (decision 16).
@@ -206,6 +225,14 @@ func (c *Config) applyDefaults() {
 	def(&c.Auth.CacheTTL, 30*time.Second)
 	def(&c.Auth.NegativeCacheTTL, 5*time.Second)
 	def(&c.Auth.StaleTTL, 5*time.Minute)
+	if c.Redis.URLEnv == "" {
+		c.Redis.URLEnv = "REDIS_URL"
+	}
+	def(&c.Redis.Timeout, 50*time.Millisecond)
+	if c.Limits.ExpectedInstances == 0 {
+		c.Limits.ExpectedInstances = 1
+	}
+	def(&c.Limits.BudgetReservationTTL, 10*time.Minute)
 	b := &r.Breaker
 	if b.Enabled == nil {
 		on := true
@@ -330,7 +357,21 @@ func (c *Config) validate() error {
 	if a.CacheTTL < 0 || a.NegativeCacheTTL < 0 || a.StaleTTL < a.CacheTTL {
 		bad("auth: TTLs must not be negative, and stale_ttl must be >= cache_ttl")
 	}
+	if c.Redis.Timeout <= 0 {
+		bad("redis.timeout must be positive")
+	}
+	if c.Limits.ExpectedInstances < 1 || c.Limits.BudgetReservationTTL <= 0 {
+		bad("limits: expected_instances must be >= 1 and budget_reservation_ttl positive")
+	}
 	return errors.Join(errs...)
+}
+
+// Cost is the price of a call, rounded up to the next micro-dollar so that
+// many small calls can't each round down to free. Prices are per million
+// tokens; the arithmetic stays in integers (ADR-0012).
+func (p Price) Cost(inputTokens, outputTokens int64) MicroUSD {
+	n := int64(p.InputPerMTok)*inputTokens + int64(p.OutputPerMTok)*outputTokens
+	return MicroUSD((n + 999_999) / 1_000_000)
 }
 
 // validName is the shape of region names (and tenant names in policies).
