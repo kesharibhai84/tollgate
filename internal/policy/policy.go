@@ -22,6 +22,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/kesharibhai84/tollgate/internal/config"
 )
 
 // Mode says whether a policy blocks or only records what it would block.
@@ -38,6 +40,24 @@ type Policy struct {
 	Tenant    string    `yaml:"tenant" json:"tenant"`
 	Mode      Mode      `yaml:"mode" json:"mode"` // default enforce
 	Residency Residency `yaml:"residency" json:"residency"`
+	Limits    *Limits   `yaml:"limits" json:"limits,omitempty"` // nil: no rate limit (decision 23)
+	Budget    *Budget   `yaml:"budget" json:"budget,omitempty"` // nil: no budget (decision 23)
+}
+
+// Limits is a tenant's request rate limit, shared by all gateway instances
+// (DESIGN.md §6.2): a token bucket refilled at RequestsPerMinute, holding
+// at most Burst requests.
+type Limits struct {
+	RequestsPerMinute int `yaml:"requests_per_minute" json:"requests_per_minute"`
+	Burst             int `yaml:"burst" json:"burst"`
+}
+
+// Budget is a tenant's monthly spend limit (DESIGN.md §6.2).
+type Budget struct {
+	MonthlyUSD config.MicroUSD `yaml:"monthly_usd" json:"monthly_usd"`
+	// DefaultMaxTokens is sent upstream when a request has no max_tokens,
+	// so every reservation is bounded.
+	DefaultMaxTokens int `yaml:"default_max_tokens" json:"default_max_tokens"`
 }
 
 // Residency says where a tenant's prompts may be processed.
@@ -108,6 +128,12 @@ func (p *Policy) validate() error {
 			errs = append(errs, errors.New("residency.deny_providers: empty provider id"))
 		}
 	}
+	if l := p.Limits; l != nil && (l.RequestsPerMinute < 1 || l.Burst < 1) {
+		errs = append(errs, errors.New("limits: requests_per_minute and burst are required and must be >= 1"))
+	}
+	if b := p.Budget; b != nil && b.DefaultMaxTokens < 1 {
+		errs = append(errs, errors.New("budget: default_max_tokens is required and must be >= 1"))
+	}
 	return errors.Join(errs...)
 }
 
@@ -137,9 +163,17 @@ func NewSnapshot(ps ...*Policy) (*Snapshot, error) {
 		}
 		mode := p.Mode
 		d := Decision{tenant: p.Tenant, mode: mode, regions: set(p.Residency.AllowedRegions), deny: set(p.Residency.DenyProviders)}
+		if p.Limits != nil {
+			l := *p.Limits
+			d.limits = &l
+		}
+		if p.Budget != nil {
+			b := *p.Budget
+			d.budget = &b
+		}
 		s.decisions[p.Tenant] = d
 		canon = append(canon, Policy{Tenant: p.Tenant, Mode: mode, Residency: Residency{
-			AllowedRegions: sorted(d.regions), DenyProviders: sorted(d.deny)}})
+			AllowedRegions: sorted(d.regions), DenyProviders: sorted(d.deny)}, Limits: d.limits, Budget: d.budget})
 	}
 	slices.SortFunc(canon, func(a, b Policy) int { return cmpString(a.Tenant, b.Tenant) })
 	b, err := json.Marshal(canon)
@@ -179,11 +213,29 @@ type Decision struct {
 	tenant, version string
 	mode            Mode
 	regions, deny   map[string]struct{}
+	limits          *Limits // never written after NewSnapshot; returned by value
+	budget          *Budget
 }
 
 func (d Decision) Tenant() string  { return d.tenant }
 func (d Decision) Version() string { return d.version }
 func (d Decision) Mode() Mode      { return d.mode }
+
+// Limits returns the tenant's rate limit; false if it has none.
+func (d Decision) Limits() (Limits, bool) {
+	if d.limits == nil {
+		return Limits{}, false
+	}
+	return *d.limits, true
+}
+
+// Budget returns the tenant's monthly budget; false if it has none.
+func (d Decision) Budget() (Budget, bool) {
+	if d.budget == nil {
+		return Budget{}, false
+	}
+	return *d.budget, true
+}
 
 // Allows reports whether the policy allows a provider in region. In record
 // mode the answer is the same; callers decide what record mode does with it.

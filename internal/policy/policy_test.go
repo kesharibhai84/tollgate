@@ -55,8 +55,11 @@ func TestPolicyFileRejected(t *testing.T) {
 	cases := map[string]struct{ yml, wantErr string }{
 		"typo in allowed_regions": {strings.Replace(acme, "allowed_regions", "alowed_regions", 1), "alowed_regions"},
 		"unknown top-level field": {acme + "owner: me\n", "owner"},
-		"limits not enforced yet": {acme + "limits:\n  requests_per_minute: 600\n", "limits"},
-		"budget not enforced yet": {acme + "budget:\n  monthly_usd: 20\n", "budget"},
+		"cache not enforced yet":  {acme + "cache:\n  exact: true\n", "cache"},
+		"limits without burst":    {acme + "limits:\n  requests_per_minute: 600\n", "burst"},
+		"limits typo":             {acme + "limits:\n  request_per_minute: 600\n  burst: 5\n", "request_per_minute"},
+		"budget without max":      {acme + "budget:\n  monthly_usd: 20\n", "default_max_tokens"},
+		"budget float price":      {acme + "budget:\n  monthly_usd: 1e3\n  default_max_tokens: 10\n", "invalid price"},
 		"no tenant":               {strings.Replace(acme, "tenant: acme-jp\n", "", 1), "tenant is required"},
 		"bad tenant name":         {strings.Replace(acme, "acme-jp", "Acme JP", 1), "tenant"},
 		"bad mode":                {strings.Replace(acme, "mode: enforce", "mode: audit", 1), "mode"},
@@ -217,5 +220,29 @@ func TestLoadDirRejected(t *testing.T) {
 	}
 	if _, err := policy.LoadDir(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Error("a missing directory loaded")
+	}
+}
+
+func TestLimitsAndBudget(t *testing.T) {
+	d := decide(t, mustSnapshot(t, acme+"limits:\n  requests_per_minute: 600\n  burst: 50\nbudget:\n  monthly_usd: 20.50\n  default_max_tokens: 1024\n"), "acme-jp")
+	l, ok := d.Limits()
+	if !ok || l.RequestsPerMinute != 600 || l.Burst != 50 {
+		t.Errorf("limits = %+v, %v", l, ok)
+	}
+	b, ok := d.Budget()
+	if !ok || b.MonthlyUSD != 20_500_000 || b.DefaultMaxTokens != 1024 {
+		t.Errorf("budget = %+v, %v", b, ok)
+	}
+	// Without the sections: no limit and no budget (decision 23).
+	none := decide(t, mustSnapshot(t, acme), "acme-jp")
+	if _, ok := none.Limits(); ok {
+		t.Error("a policy without limits has a limit")
+	}
+	if _, ok := none.Budget(); ok {
+		t.Error("a policy without budget has a budget")
+	}
+	// A different limit is a different policy version.
+	if mustSnapshot(t, acme+"limits:\n  requests_per_minute: 1\n  burst: 1\n").Version() == mustSnapshot(t, acme).Version() {
+		t.Error("adding limits didn't change the version")
 	}
 }

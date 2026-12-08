@@ -5,3 +5,9 @@ mode: enforce
 residency:
   allowed_regions: [jp, local]
   deny_providers: [gemini]
+limits:
+  requests_per_minute: 600   # shared by all gateway instances
+  burst: 50
+budget:
+  monthly_usd: 20.00
+  default_max_tokens: 1024   # sent upstream when a request sets no max_tokens
