@@ -32,6 +32,7 @@ import (
 	"github.com/kesharibhai84/tollgate/internal/auth"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/exec"
+	"github.com/kesharibhai84/tollgate/internal/limits"
 	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
 	"github.com/kesharibhai84/tollgate/internal/provider/gemini"
@@ -97,6 +98,23 @@ func run(log *slog.Logger) error {
 	defer signal.Stop(hup)
 	go reloader.Run(ctx, cfg.Policy.ReloadInterval, hup)
 
+	// Rate limits and budgets, shared by every gateway instance through
+	// Redis (DESIGN.md §6.5). Redis being down at start is not fatal: the
+	// limiter falls back per instance and budgeted tenants get 503 until it
+	// comes back (ADR-0007).
+	redisURL := os.Getenv(cfg.Redis.URLEnv)
+	if redisURL == "" {
+		return fmt.Errorf("%s is not set: rate limits and budgets are kept in Redis", cfg.Redis.URLEnv)
+	}
+	lm := limits.NewMetrics(reg)
+	rdb, err := limits.NewRedis(redisURL, cfg.Redis.Timeout, nil, lm)
+	if err != nil {
+		return err
+	}
+	defer rdb.Close()
+	limiter := limits.NewLimiter(rdb, cfg.Limits.ExpectedInstances, nil, lm)
+	budgets := limits.NewBudgets(rdb, cfg.Limits.BudgetReservationTTL, lm)
+
 	models, err := buildModels(cfg, upstream, policies, pm, log)
 	if err != nil {
 		return err
@@ -111,6 +129,8 @@ func run(log *slog.Logger) error {
 		Auth:              authn,
 		Policies:          policies,
 		PolicyMetrics:     pm,
+		Limiter:           limiter,
+		Budgets:           budgets,
 	}, ex, log)
 
 	srv := &http.Server{

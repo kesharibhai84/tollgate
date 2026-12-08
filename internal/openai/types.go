@@ -110,6 +110,8 @@ const (
 	ErrTypeInvalidRequest = "invalid_request_error"
 	ErrTypeServer         = "server_error"
 	ErrTypePermission     = "permission_error" // authenticated, but not allowed
+	ErrTypeRateLimit      = "rate_limit_error"
+	ErrTypeQuota          = "insufficient_quota" // OpenAI's type for an exhausted budget
 )
 
 // ChatChunk is one server-sent event of a streaming chat completion

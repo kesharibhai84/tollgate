@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Run one chaos experiment: fresh mocks and gateway, k6 load, analysis.
 #   scripts/chaos/run.sh errors on    # fault: errors|hang   breaker: on|off
-# Needs Postgres for API keys (make up) and DATABASE_URL set.
+# Needs Postgres and Redis (make up) and DATABASE_URL and REDIS_URL set.
 set -euo pipefail
 : "${DATABASE_URL:?set DATABASE_URL (see .env.example) and run make up}"
+: "${REDIS_URL:?set REDIS_URL (see .env.example) and run make up}"
 fault=${1:?fault: errors or hang}; breaker=${2:?breaker: on or off}
 cd "$(dirname "$0")/../.."
 out=${OUT:-/tmp/tollgate-chaos}; mkdir -p "$out"

@@ -14,6 +14,7 @@ import (
 	"github.com/kesharibhai84/tollgate/internal/auth"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/exec"
+	"github.com/kesharibhai84/tollgate/internal/limits"
 	"github.com/kesharibhai84/tollgate/internal/mockllm"
 	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
@@ -50,17 +51,23 @@ func mustKey() auth.Key {
 	return k
 }
 
-// testKeys is an in-memory key table holding testKey.
-type testKeys struct{}
+// tenantKeys is an in-memory key table: testKey belongs to the named
+// tenant, revokedKey too but revoked.
+type tenantKeys string
 
-func (testKeys) LookupKey(_ context.Context, h [32]byte) (auth.Record, error) {
+func (k tenantKeys) LookupKey(_ context.Context, h [32]byte) (auth.Record, error) {
 	switch h {
 	case testKey.Hash:
-		return auth.Record{ID: "key-1", TenantID: testTenant, Prefix: testKey.Prefix}, nil
+		return auth.Record{ID: "key-1", TenantID: string(k), Prefix: testKey.Prefix}, nil
 	case revokedKey.Hash:
-		return auth.Record{ID: "key-2", TenantID: testTenant, Prefix: revokedKey.Prefix, Revoked: true}, nil
+		return auth.Record{ID: "key-2", TenantID: string(k), Prefix: revokedKey.Prefix, Revoked: true}, nil
 	}
 	return auth.Record{}, auth.ErrNotFound
+}
+
+// authFor authenticates testKey as tenant.
+func authFor(tenant string) *auth.Authenticator {
+	return auth.New(tenantKeys(tenant), auth.Options{TTL: time.Minute, NegativeTTL: time.Second, StaleTTL: time.Minute})
 }
 
 // allowTestRegion is a store whose only policy lets testTenant reach testRegion.
@@ -79,8 +86,24 @@ func allowTestRegion() *policy.Store {
 // key table, and a policy that allows the test providers.
 func defaultConfig() api.Config {
 	return api.Config{RequestTimeout: 500 * time.Millisecond, MaxBodyBytes: 64 << 10, StreamIdleTimeout: 300 * time.Millisecond,
-		Auth: auth.New(testKeys{}, auth.Options{TTL: time.Minute, NegativeTTL: time.Second, StaleTTL: time.Minute}),
-		Policies: allowTestRegion()}
+		Auth:     authFor(testTenant),
+		Policies: allowTestRegion(), Limiter: deadLimiter, Budgets: deadBudgets}
+}
+
+// The default test config has no Redis: its tenant has no limits and no
+// budget, so neither is consulted. A closed port stands in for Redis.
+var (
+	deadRedis   = mustRedis("redis://127.0.0.1:1/0")
+	deadLimiter = limits.NewLimiter(deadRedis, 1, nil, nil)
+	deadBudgets = limits.NewBudgets(deadRedis, time.Minute, nil)
+)
+
+func mustRedis(url string) *limits.Redis {
+	r, err := limits.NewRedis(url, 50*time.Millisecond, nil, nil)
+	if err != nil {
+		panic(err)
+	}
+	return r
 }
 
 // newTestEnv starts a mock and a gateway in front of it. Both are shut down

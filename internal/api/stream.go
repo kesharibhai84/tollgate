@@ -42,7 +42,8 @@ const (
 // Two timers bound the stream (decision 12): RequestTimeout until commit,
 // then StreamIdleTimeout for each wait on the provider. A long answer that
 // keeps flowing is never cut off; only silence is.
-func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai.ChatRequest, tr *exec.Trace, d policy.Decision) {
+func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai.ChatRequest, tr *exec.Trace, d policy.Decision,
+	hold *budgetHold, clientWantsUsage bool) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
 	deadline := time.AfterFunc(s.cfg.RequestTimeout, func() { cancel(errRequestTimeout) })
@@ -52,10 +53,15 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai
 	// still fits; it can't be a real context deadline (decision 12).
 	st, err := s.exec.Stream(exec.WithCommitDeadline(ctx, time.Now().Add(s.cfg.RequestTimeout)), req)
 	if err != nil {
+		hold.release() // nothing was produced
 		s.fail(w, r, err)
 		return
 	}
 	defer st.Close()
+	// From the commit on, the cost is what the provider reports, or the
+	// whole reservation if it never says (client gone, stream broken).
+	var usage *openai.Usage
+	defer func() { hold.charge(tr.Provider, usage) }()
 
 	// Commit. From here on only silence ends the stream (decision 12).
 	deadline.Stop()
@@ -81,6 +87,17 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai
 		if err != nil {
 			s.failCommitted(r, out, err)
 			return
+		}
+		if chunk.Usage != nil {
+			usage = chunk.Usage
+			if !clientWantsUsage { // asked for by the gateway, not the client: don't show it
+				if len(chunk.Choices) == 0 {
+					continue
+				}
+				c := *chunk
+				c.Usage = nil
+				chunk = &c
+			}
 		}
 		if out.sendJSON(chunk) != nil {
 			return // client gone; the deferred cancel stops the upstream call

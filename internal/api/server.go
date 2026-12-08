@@ -21,7 +21,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/kesharibhai84/tollgate/internal/auth"
+	"github.com/kesharibhai84/tollgate/internal/clock"
 	"github.com/kesharibhai84/tollgate/internal/exec"
+	"github.com/kesharibhai84/tollgate/internal/limits"
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/policy"
 	"github.com/kesharibhai84/tollgate/internal/provider"
@@ -46,6 +48,13 @@ type Config struct {
 	Auth          *auth.Authenticator
 	Policies      *policy.Store
 	PolicyMetrics *policy.Metrics // may be nil
+	// Limiter and Budgets enforce the tenants' rate limits and budgets.
+	// Both are required, even if no tenant has limits yet: a policy reload
+	// can add them at any time.
+	Limiter *limits.Limiter
+	Budgets *limits.Budgets
+	// Clock names the budget month; default: the system clock.
+	Clock clock.Clock
 }
 
 // Server serves the OpenAI-compatible API.
@@ -59,8 +68,11 @@ type Server struct {
 
 // New builds a Server that runs requests through ex.
 func New(cfg Config, ex *exec.Executor, log *slog.Logger) *Server {
-	if cfg.Auth == nil || cfg.Policies == nil {
-		panic("api.New: Config.Auth and Config.Policies are required")
+	if cfg.Auth == nil || cfg.Policies == nil || cfg.Limiter == nil || cfg.Budgets == nil {
+		panic("api.New: Config.Auth, Policies, Limiter and Budgets are required")
+	}
+	if cfg.Clock == nil {
+		cfg.Clock = clock.Real{}
 	}
 	s := &Server{cfg: cfg, exec: ex, log: log, mux: http.NewServeMux()}
 	s.mux.HandleFunc("POST /v1/chat/completions", s.handleChatCompletions)
@@ -128,6 +140,9 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r = r.WithContext(exec.WithTrace(policy.WithDecision(r.Context(), decision), tr))
+	if !s.allowRate(w, r, who, decision) {
+		return // before reading the body: a limited client costs as little as possible
+	}
 
 	// Refuse oversized bodies while reading, before they fill memory or reach
 	// a provider. MaxBytesReader stops at the limit instead of reading it all.
@@ -154,8 +169,15 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	clientWantsUsage := req.StreamOptions != nil && req.StreamOptions.IncludeUsage
+	hold, err := s.reserveBudget(r, req, who, decision)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+
 	if req.Stream {
-		s.relayStream(w, r, req, tr, decision) // streams have their own two timers (decision 12)
+		s.relayStream(w, r, req, tr, decision, hold, clientWantsUsage) // streams have their own two timers (decision 12)
 		return
 	}
 
@@ -167,9 +189,11 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := s.exec.Chat(ctx, req)
 	if err != nil {
+		hold.release() // no answer, no charge
 		s.fail(w, r, err)
 		return
 	}
+	hold.charge(tr.Provider, resp.Usage)
 	auditHeaders(w, tr, decision)
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -220,6 +244,20 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		s.log.ErrorContext(ctx, "refused: no valid policy loaded", "request_id", id)
 		writeError(w, http.StatusServiceUnavailable, openai.ErrTypeServer,
 			"the gateway has no valid policy loaded; retry later (request id: "+id+")", nil, optional("policy_unavailable"))
+		return
+	case errors.Is(err, limits.ErrBudgetExceeded):
+		// OpenAI's shape for an exhausted quota (decision 27). The SDKs
+		// honour x-should-retry: this can't succeed until next month.
+		w.Header().Set("X-Should-Retry", "false")
+		s.log.InfoContext(ctx, "budget exceeded", "request_id", id)
+		writeError(w, http.StatusTooManyRequests, openai.ErrTypeQuota,
+			"this API key's tenant has used its monthly budget", nil, optional("insufficient_quota"))
+		return
+	case errors.Is(err, limits.ErrBudgetUnavailable):
+		// Budgets fail closed while Redis is down (ADR-0007).
+		s.log.ErrorContext(ctx, "budget unavailable", "request_id", id, "err", err)
+		writeError(w, http.StatusServiceUnavailable, openai.ErrTypeServer,
+			"the budget can't be checked right now; retry later (request id: "+id+")", nil, optional("budget_unavailable"))
 		return
 	case errors.Is(err, policy.ErrNoPolicy):
 		s.cfg.PolicyMetrics.Denied("no_policy")
