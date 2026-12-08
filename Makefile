@@ -1,4 +1,4 @@
-.PHONY: test vet lint check up down ps
+.PHONY: test vet lint check up down ps cluster
 
 # Store integration tests run against the local Postgres (make up first).
 TOLLGATE_TEST_DATABASE_URL ?= postgres://tollgate:tollgate-dev-only@127.0.0.1:5432/tollgate?sslmode=disable
@@ -21,8 +21,11 @@ check: vet lint test
 up:              ## start local dependencies and wait until healthy
 	docker compose up -d --wait
 
+cluster:         ## three gateway replicas behind nginx on 127.0.0.1:8088
+	docker compose --profile cluster up -d --build --wait
+
 down:
-	docker compose down
+	docker compose --profile cluster down
 
 ps:
 	docker compose ps

@@ -1,0 +1,24 @@
+# Three gateway replicas behind nginx, sharing Redis and Postgres
+# (make cluster; compose profile "cluster"). The providers are the three
+# mock containers; prices are illustrative.
+server:
+  addr: 0.0.0.0:8080
+  request_timeout: 10s
+
+providers:
+  - {id: mock-jp, type: openai_compat, region: jp, base_url: "http://mock-jp:8081", price: {input_per_mtok: 1, output_per_mtok: 2}}
+  - {id: mock-eu, type: openai_compat, region: eu, base_url: "http://mock-eu:8081", price: {input_per_mtok: 1, output_per_mtok: 2}}
+  - {id: mock-us, type: openai_compat, region: us, base_url: "http://mock-us:8081", price: {input_per_mtok: 1, output_per_mtok: 2}}
+
+models:
+  mock-model:
+    strategy: ordered
+    candidates: [mock-jp, mock-eu, mock-us]
+
+policy:
+  dir: tenants
+
+limits:
+  # The fallback rate while Redis is down is the policy rate divided by
+  # this (ADR-0007).
+  expected_instances: 3

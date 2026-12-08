@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.git
+bin
+dist
+docs
+scripts
+examples
+*.test
+*.out

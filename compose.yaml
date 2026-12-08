@@ -1,4 +1,6 @@
-# Local stack. Stage 0: only the stateful dependencies.
+# Local stack. By default only the stateful dependencies (make up); the
+# "cluster" profile adds three gateway replicas behind nginx on
+# 127.0.0.1:8088, with three mock providers (make cluster).
 # Ports bind to 127.0.0.1 so nothing is exposed to the network.
 name: tollgate
 
@@ -30,6 +32,37 @@ services:
       interval: 2s
       timeout: 2s
       retries: 15
+
+  gateway:
+    profiles: [cluster]
+    build: .
+    image: tollgate:dev
+    deploy: {replicas: 3}
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-tollgate}:${POSTGRES_PASSWORD:-tollgate-dev-only}@postgres:5432/${POSTGRES_DB:-tollgate}?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      mock-jp: {condition: service_started}
+      mock-eu: {condition: service_started}
+      mock-us: {condition: service_started}
+
+  mock-jp: &mock
+    profiles: [cluster]
+    build: .
+    image: tollgate:dev
+    entrypoint: ["/usr/local/bin/mockllm", "-addr", "0.0.0.0:8081"]
+    command: []
+  mock-eu: *mock
+  mock-us: *mock
+
+  nginx:
+    profiles: [cluster]
+    image: nginx:1.29-alpine
+    volumes: ["./config/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:8088:8088"]
+    depends_on: [gateway]
 
 volumes:
   redis-data:
