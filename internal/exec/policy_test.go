@@ -220,3 +220,22 @@ func chatWith(ex *exec.Executor, ctx context.Context) error {
 	_, err := ex.Chat(ctx, req())
 	return err
 }
+
+// A budget reservation must assume the most expensive provider the policy
+// allows (decision 24), and only those: a forbidden provider's price is
+// irrelevant, since it will never be called.
+func TestMaxPriceOfAllowedCandidates(t *testing.T) {
+	price := func(in, out config.MicroUSD) config.Price { return config.Price{InputPerMTok: in, OutputPerMTok: out} }
+	ex := exec.New(map[string]exec.Model{"m": {Strategy: config.StrategyOrdered, Targets: []exec.Target{
+		{Candidate: router.Candidate{ID: "jp", Price: price(100, 900)}, Region: "jp"},
+		{Candidate: router.Candidate{ID: "eu", Price: price(300, 200)}, Region: "eu"},
+		{Candidate: router.Candidate{ID: "us", Price: price(9999, 9999)}, Region: "us"}, // forbidden
+	}}}, exec.Options{Resilience: testResilience()})
+	d, _ := snapshot(t, jpEU).Evaluate("t")
+	if got := ex.MaxPrice("m", d); got != price(300, 900) {
+		t.Errorf("MaxPrice = %+v, want the highest allowed input (300) and output (900) prices", got)
+	}
+	if got := ex.Price("us"); got != price(9999, 9999) {
+		t.Errorf("Price(us) = %+v", got)
+	}
+}

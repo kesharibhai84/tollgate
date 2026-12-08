@@ -16,6 +16,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/maintnotifications"
 
 	"github.com/kesharibhai84/tollgate/internal/clock"
 	"github.com/kesharibhai84/tollgate/internal/config"
@@ -65,6 +66,10 @@ func NewRedis(url string, timeout time.Duration, clk clock.Clock, m *Metrics) (*
 	opts.DialTimeout, opts.ReadTimeout, opts.WriteTimeout, opts.PoolTimeout = timeout, timeout, timeout, timeout
 	opts.ContextTimeoutEnabled = true
 	opts.MaxRetries = -1 // no hidden retries: they would multiply the timeout
+	// Maintenance notifications are a Redis Cloud/Enterprise feature. Left on
+	// ("auto"), each new connection sends one more command, and each client
+	// runs a background goroutine.
+	opts.MaintNotificationsConfig = &maintnotifications.Config{Mode: maintnotifications.ModeDisabled}
 	if clk == nil {
 		clk = clock.Real{}
 	}

@@ -114,6 +114,32 @@ func (e *Executor) HasModel(name string) bool {
 	return ok
 }
 
+// MaxPrice is the highest input and output price among the model's
+// candidates the decision allows: the price a budget reservation must
+// assume before the router has picked a provider (decision 24).
+func (e *Executor) MaxPrice(model string, d policy.Decision) config.Price {
+	var p config.Price
+	for _, t := range e.models[model].Targets {
+		if d.Mode() == policy.ModeRecord || d.Allows(t.Candidate.ID, t.Region) {
+			p.InputPerMTok = max(p.InputPerMTok, t.Candidate.Price.InputPerMTok)
+			p.OutputPerMTok = max(p.OutputPerMTok, t.Candidate.Price.OutputPerMTok)
+		}
+	}
+	return p
+}
+
+// Price is a provider's configured price.
+func (e *Executor) Price(providerID string) config.Price {
+	for _, m := range e.models {
+		for _, t := range m.Targets {
+			if t.Candidate.ID == providerID {
+				return t.Candidate.Price
+			}
+		}
+	}
+	return config.Price{}
+}
+
 // BreakerState returns a provider's breaker state: "closed", "open",
 // "half_open", or "disabled".
 func (e *Executor) BreakerState(providerID string) string {

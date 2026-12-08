@@ -57,18 +57,18 @@ func TestExplicitZeroRetriesAndDisabledBreaker(t *testing.T) {
 
 func TestRejected(t *testing.T) {
 	cases := map[string]struct{ yml, wantErr string }{
-		"typo in a field name":   {minimal + "resilience:\n  max_retires: 3\n", "max_retires"},
-		"unknown candidate":      {strings.Replace(minimal, "[mock-jp]", "[mock-jp, mock-xx]", 1), `"mock-xx" is not a provider id`},
-		"duplicate candidate":    {strings.Replace(minimal, "[mock-jp]", "[mock-jp, mock-jp]", 1), "listed twice"},
-		"bad strategy":           {strings.Replace(minimal, "    candidates: [mock-jp]\n", "    candidates: [mock-jp]\n    strategy: random\n", 1), "strategy must be"},
-		"bad provider type":      {strings.Replace(minimal, "openai_compat", "openai", 1), "type must be"},
-		"gemini without key env": {strings.Replace(minimal, "models:", "  - id: g\n    type: gemini\n    model: m\n    region: global\nmodels:", 1), "api_key_env is required"},
+		"typo in a field name":    {minimal + "resilience:\n  max_retires: 3\n", "max_retires"},
+		"unknown candidate":       {strings.Replace(minimal, "[mock-jp]", "[mock-jp, mock-xx]", 1), `"mock-xx" is not a provider id`},
+		"duplicate candidate":     {strings.Replace(minimal, "[mock-jp]", "[mock-jp, mock-jp]", 1), "listed twice"},
+		"bad strategy":            {strings.Replace(minimal, "    candidates: [mock-jp]\n", "    candidates: [mock-jp]\n    strategy: random\n", 1), "strategy must be"},
+		"bad provider type":       {strings.Replace(minimal, "openai_compat", "openai", 1), "type must be"},
+		"gemini without key env":  {strings.Replace(minimal, "models:", "  - id: g\n    type: gemini\n    model: m\n    region: global\nmodels:", 1), "api_key_env is required"},
 		"provider without region": {strings.Replace(minimal, "    region: jp\n", "", 1), "region is required"},
 		"region with capitals":    {strings.Replace(minimal, "region: jp", "region: JP", 1), "region is required"},
 		"no policy dir":           {strings.Replace(minimal, "policy:\n  dir: tenants\n", "", 1), "policy.dir is required"},
-		"failure rate above 1":   {minimal + "resilience:\n  breaker:\n    failure_rate: 1.5\n", "failure_rate"},
-		"two documents":          {minimal + "---\n" + minimal, "single YAML document"},
-		"empty":                  {"", "empty"},
+		"failure rate above 1":    {minimal + "resilience:\n  breaker:\n    failure_rate: 1.5\n", "failure_rate"},
+		"two documents":           {minimal + "---\n" + minimal, "single YAML document"},
+		"empty":                   {"", "empty"},
 		"price with 7 decimals": {strings.Replace(minimal, "    base_url: http://127.0.0.1:8081\n",
 			"    base_url: http://127.0.0.1:8081\n    price: {input_per_mtok: 0.0000001}\n", 1), "invalid price"},
 	}
