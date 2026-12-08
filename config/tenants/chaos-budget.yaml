@@ -1,0 +1,9 @@
+# Used by scripts/chaos/redis_down.sh: a monthly budget, which fails closed
+# (503) while Redis is down.
+tenant: chaos-budget
+mode: enforce
+residency:
+  allowed_regions: [jp, eu, us]
+budget:
+  monthly_usd: 100.00
+  default_max_tokens: 64

@@ -1,0 +1,9 @@
+# Used by scripts/chaos/redis_down.sh: a rate limit shared by three gateways
+# (20 requests/s), which falls back per instance while Redis is down.
+tenant: chaos-limited
+mode: enforce
+residency:
+  allowed_regions: [jp, eu, us]
+limits:
+  requests_per_minute: 1200
+  burst: 20
