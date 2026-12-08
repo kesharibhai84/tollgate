@@ -23,8 +23,16 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U tollgate -d tollgate"
           --health-interval 2s --health-timeout 2s --health-retries 15
+      # For rate limit and budget integration tests.
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 2s --health-retries 15
     env:
       TOLLGATE_TEST_DATABASE_URL: postgres://tollgate:ci-only@localhost:5432/tollgate?sslmode=disable
+      TOLLGATE_TEST_REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
