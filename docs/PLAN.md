@@ -256,7 +256,42 @@
 
 **Done when:** the 3-instance test passes repeatedly (run it 20 times and record any flakes), and the Redis-down chaos test is documented.
 
-**Results:** _(to fill)_
+**Results (2026-12-08)**
+- **Done-when met:** `TestThreeGatewaysShareOneRateLimit` passed 20 of 20 runs under `-race`, after a fix to the test itself (below). The Redis-down run is documented in ADR-0007.
+- **Failure tests**, all passing; the whole suite passes with `-race`, and CI now runs a Redis service:
+  - `internal/limits` (real Redis, with a TCP proxy that can drop or delay traffic): shared bucket across 3 instances, Retry-After, the fallback bucket, 200 concurrent reservations against a budget for 50, refund on reconcile, a crashed reservation expiring, late spend still counted, the month boundary, Redis stopped mid-test, and slow Redis bounded by the timeout.
+  - `internal/api/limits_test.go`: three gateways sharing one limit, the `429` and `503` answers, `default_max_tokens` sent upstream, actual usage charged, and stream usage charged but hidden from a client that didn't ask for it.
+  - **A flake, in the test:** the first 20-run attempt failed 19 times with `can't assign requested address`. The test closed `429` bodies without reading them, and the default client keeps only 2 idle connections per host, so each of about 21,000 requests per run opened a new TCP connection and later runs ran out of local ports. With one shared, larger pool and drained bodies: 20 of 20.
+- **Mutation checks:** without the expiry sweep, 1 test fails; without the refund on release, 2; with an off-by-one in the budget check, 4; showing the usage chunk to a client that didn't ask for it, 1.
+- **Metric: overshoot under 3 instances**:
+
+  | Test | Runs | Admitted | Bound | Overshoot |
+  |---|---|---|---|---|
+  | Lua bucket, 30 concurrent requests, burst 5, no refill (`TestRateLimitIsSharedAcrossInstances`) | 20 | 5 every time | 5 | **0** |
+  | Check-then-set, same test (`TestNaiveCheckThenSetOvershoots`, opt-in) | 20 | 30 (19 runs), 28 (1 run) | 5 | 23–25 |
+  | 3 gateways over HTTP, 30 goroutines for 2 s, 10/s burst 10 | 20 | 29 every time | 30 | **0** |
+  | `make cluster` (3 replicas behind nginx), 40/s for 20 s against 20/s burst 20 | 1 | 419 | 420 | **0** |
+
+  In the cluster run nginx spread requests evenly: 668, 667 and 668 per replica.
+- **Metric: limiter latency** (`go test -run x -bench Limits -benchtime 20000x ./internal/limits`, Redis 8.12 in Docker Desktop on an Apple M5, 3 runs):
+
+  | Call | p50 | p99 |
+  |---|---|---|
+  | rate limit (`Allow`, one script) | 177–180 µs | 415–556 µs |
+  | budget (reserve + reconcile, two scripts) | 354–359 µs | 732–829 µs |
+
+  Most of this is the round trip through Docker Desktop's port forwarding, not the scripts.
+- **Metric: budget overshoot bound:** concurrency adds none. 200 concurrent reservations against a budget that fits 50 got exactly 50, and committed spend equalled the budget. Overshoot is possible only when a request costs more than its reservation (a provider over `max_tokens`, or a price table below the real price) or outlives its reservation's 10 minutes; ADR-0008 lists the cases. The input bound counts bytes, so Japanese text isn't undercounted.
+- **Redis-down chaos** (`scripts/chaos/redis_down.sh`: 3 gateways, k6, Redis stopped from 10 s to 25 s, 2 runs that agree):
+  - limited tenant (20/s, sent 40/s): 21.2/s admitted while down (fallback at 1/3 per instance), 21.9/s before;
+  - budgeted tenant: 460 of 462 requests got `503` while down, and the 2 that passed started before Redis stopped; back to `200` about 1 s after Redis returned;
+  - tenant with neither: 100% `200`, p99 1.2 ms while down;
+  - the fallback gauge was 1 on all three instances throughout, and back to 0 within a second.
+  - **Found by the run:** each switch to or from the fallback admits one extra burst (38 admitted in the second Redis stopped, 59 in the two seconds after it returned). ADR-0007 records it as accepted.
+- **Changed from the plan:**
+  - Limits and budgets live in the policy file (decision 23), not a separate config.
+  - The month key comes from the gateway's clock, not Lua (decision 28): Redis Cluster forbids keys a script didn't declare.
+  - Reservation size uses bytes, not the 4-characters-per-token estimate (decision 25).
 
 ---
 

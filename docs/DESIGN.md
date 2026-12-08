@@ -220,7 +220,7 @@ Rules:
 1. Before the call: estimate the **maximum** cost as `prompt_tokens_estimate × in_price + max_tokens × out_price`. A Lua script atomically checks `spent + reserved + estimate ≤ budget` and, if so, adds a reservation.
 2. After the call: replace the reservation with the actual cost (refund the difference).
 3. **Instance crash:** reservations live in a ZSET scored by expiry. The script drops expired reservations before checking, so a crashed instance can't lock budget forever.
-4. Result: spend can't exceed the budget except when a provider ignores `max_tokens`, or when the token estimate undercounts. The overshoot bound is measured in Stage 5.
+4. Result: spend can't exceed the budget except when a provider ignores `max_tokens`, when the price table is below what the provider charges, or when a request outlives its reservation (decision 30). The token estimate is an upper bound (decision 25), so it can't undercount. Concurrency alone causes no overshoot (measured in Stage 5, ADR-0008).
 5. If `max_tokens` is absent, a per-tenant default cap is applied (and sent upstream) so the reservation is bounded.
 6. Money is stored as **integer micro-USD** everywhere (no floats).
 
@@ -234,6 +234,8 @@ Rules:
 | **Policy** | **Unaffected**: policy never depends on Redis | Security decisions must not depend on an availability component. |
 
 A tiny breaker around the Redis client (short timeout, e.g. 50 ms) keeps a dead Redis from adding latency to every request. A `redis_fallback_active` gauge makes the degraded mode visible.
+
+**As built (Stage 5, ADRs 0006, 0007, 0008, 0012):** limits and budgets are set per tenant in the policy file (decision 23). The token bucket is one Lua script timed by Redis `TIME`; budgets reserve at the highest allowed price (decision 24) with a byte-based input bound (decision 25), and reconcile at the serving provider's price. One breaker (50 ms per call, cooldown 1 s) covers all Redis calls. Measured: overshoot 0 under three instances (20 of 20 runs; a check-then-set limiter overshoots by 23–25 in the same test); about 180 µs p50 per request for the limiter, about 355 µs for reserve plus reconcile; while Redis was down for 15 s, the limited tenant stayed at its rate, budgeted requests got `503`, and other tenants were unaffected. One thing the design didn't predict: each switch to or from the fallback admits one extra burst (ADR-0007).
 
 ### 6.3 Proving policy never leaks
 
@@ -453,4 +455,4 @@ If the Gemini free tier disappears, a second local OpenAI-compatible server (suc
 
 ## 11. ADRs planned (`docs/adr/`)
 
-0001 stdlib `net/http` over a framework · 0002 Provider interface and pull-based streams · 0003 Mid-stream failover semantics (commit point) · 0004 Fail-closed, default-deny policy *(written, Stage 4)* · 0005 Pinned snapshot + egress guard *(written, Stage 4)* · 0006 Token bucket in Redis Lua with Redis `TIME` · 0007 Behaviour when Redis is unavailable · 0008 Budget reservations · 0009 Per-instance circuit breakers *(written, Stage 3)* · 0010 Semantic-cache scope and pgvector · 0011 Async request log (drop rather than block) · 0012 Money as integer micro-USD · 0013 SHA-256 (not bcrypt) for API keys *(written, Stage 4)*
+0001 stdlib `net/http` over a framework · 0002 Provider interface and pull-based streams · 0003 Mid-stream failover semantics (commit point) · 0004 Fail-closed, default-deny policy *(written, Stage 4)* · 0005 Pinned snapshot + egress guard *(written, Stage 4)* · 0006 Token bucket in Redis Lua with Redis `TIME` *(written, Stage 5)* · 0007 Behaviour when Redis is unavailable *(written, Stage 5)* · 0008 Budget reservations *(written, Stage 5)* · 0009 Per-instance circuit breakers *(written, Stage 3)* · 0010 Semantic-cache scope and pgvector · 0011 Async request log (drop rather than block) · 0012 Money as integer micro-USD *(written, Stage 5)* · 0013 SHA-256 (not bcrypt) for API keys *(written, Stage 4)*

@@ -228,6 +228,31 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - Policy evaluation is ~7 ns and `Allows` ~9 ns, with 0 allocations; the guard is ~46 ns per upstream call.
 - The whole handler went from ~3.0 µs to ~4.6 µs per request (cached key check, policy, audit log line). The CPU profile shows the log line is the biggest part. All of this is noise next to a provider's hundreds of milliseconds.
 
+## Stage 5: rate limits and budgets across instances (done 2026-12-08)
+
+### Why the check must be one step (ADR-0006)
+- Three instances each enforcing the limit locally give a tenant about 3× its limit, so the bucket lives in Redis. But "read tokens, then write tokens − 1" as two commands is still a race: in my experiment 30 concurrent requests against a burst of 5 were *all* admitted in 19 of 20 runs.
+- A Lua script runs in Redis without anything interleaving, so refill, check and take are one step. Same test: exactly 5, every run.
+- **Redis `TIME`, not the gateway's clock:** three gateways have three clocks; one clock removes their skew from the arithmetic.
+
+### Different failure answers for different jobs (ADR-0007)
+- A rate limit protects availability, so when Redis is down it **fails soft** to a local bucket at 1/3 of the rate per instance. A budget is money, so it **fails closed** (`503`). Policy never touches Redis at all.
+- One breaker and a 50 ms timeout keep a dead Redis from slowing every request. The chaos run shows the cost: p50 0.4 ms while down, p99 ~51 ms, because once a second each instance lets one probe wait out the timeout.
+- **What the chaos run taught me:** each switch admits one extra burst. The local buckets start full, and the Redis bucket refilled during the outage. It's within the tenant's rate, so I accepted it, but I wouldn't have predicted it on paper.
+
+### Reserve, then reconcile (ADR-0008)
+- Cost is known only at the end. So reserve the worst case first (highest price the policy allows × an upper bound of tokens), atomically against `spent + reserved`, then charge the real cost.
+- **Reservations expire** (a ZSET scored by expiry, swept by every script), so a crashed instance can't hold budget forever. A late reconcile still records its cost.
+- **Unknown usage costs the full reservation:** otherwise disconnecting mid-stream would be free. For budgeted tenants the gateway asks upstream for stream usage and hides that chunk from clients that didn't ask.
+- **The input bound is bytes, not "4 characters per token".** Japanese is 3 bytes per character and often about one token per character, so the character estimate could undercount 4×.
+
+### Money is an integer (ADR-0012)
+- Micro-dollars in `int64` everywhere, parsed from decimal text, never through a float. A call's cost rounds *up*, so many tiny calls can't each be free.
+
+### Measuring it honestly
+- The 20× requirement found a real flake, but in my test, not the limiter: port exhaustion from undrained bodies (below). Worth it for exactly that reason.
+- Limiter cost: ~180 µs p50 per request, most of it the round trip through Docker Desktop. Next to a provider's hundreds of milliseconds it's small, but it's not the nanoseconds of the policy check.
+
 ---
 
 ## Problems hit
@@ -245,3 +270,6 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - **`NewSnapshot` rejected policies built in code.** It validated before defaulting `mode`, so a `Policy` literal without a mode failed where the same YAML passed. Fixed by defaulting first, in one place for both paths.
 - **A mutation check that "passed" because it didn't compile.** Replacing the filter condition with `true` left a variable unused, so the package didn't build and my grep for `FAIL` lines showed nothing. Check that a mutated build compiles before reading its test output.
 - **Benchmark numbers doubled halfway through a run.** Another process loaded the machine (load average 5). Before/after comparisons are now interleaved in the same run, using a git worktree for the "before" commit.
+- **goleak caught goroutines from go-redis v9.24.** Its maintenance-notification feature starts goroutines that outlived `Close`. Disabled with `MaintNotificationsConfig{Mode: ModeDisabled}`, since we don't use it.
+- **Lua's `tostring` lost precision.** It keeps 14 significant digits, so fractional tokens written back to Redis drifted. Numbers now leave Lua through `string.format("%.17g")`, and integers (micro-dollars) through `%.0f`, since large integers would otherwise switch to exponent notation.
+- **A test that ran out of local ports.** The three-gateway test closed `429` bodies without reading them, and Go's default client keeps only 2 idle connections per host, so about 21,000 requests opened 21,000 TCP connections. The first run passed; the next 19 failed with `can't assign requested address`. Fix: drain bodies and use one client with a pool per goroutine.
