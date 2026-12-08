@@ -128,10 +128,15 @@ func TestThreeGatewaysShareOneRateLimit(t *testing.T) {
 	var ok, limited atomic.Int64
 	start := time.Now()
 	stop := start.Add(2 * time.Second)
+	// One client whose pool holds a connection per goroutine, and bodies
+	// drained before closing: otherwise each of the ~20,000 requests opens a
+	// new TCP connection and repeated runs run out of local ports.
+	tr := &http.Transport{MaxIdleConns: 100, MaxIdleConnsPerHost: 100}
+	t.Cleanup(tr.CloseIdleConnections)
+	client := &http.Client{Timeout: 5 * time.Second, Transport: tr}
 	var wg sync.WaitGroup
 	for g := range 30 {
 		wg.Go(func() {
-			client := &http.Client{Timeout: 5 * time.Second}
 			for i := 0; time.Now().Before(stop); i++ {
 				req, _ := http.NewRequest(http.MethodPost, gws[(g+i)%3].URL+"/v1/chat/completions", strings.NewReader(validBody))
 				req.Header.Set("Authorization", "Bearer "+testKey.Secret)
@@ -140,6 +145,7 @@ func TestThreeGatewaysShareOneRateLimit(t *testing.T) {
 					t.Error(err)
 					return
 				}
+				_, _ = io.Copy(io.Discard, resp.Body)
 				resp.Body.Close()
 				switch resp.StatusCode {
 				case http.StatusOK:
