@@ -30,6 +30,7 @@ import (
 
 	"github.com/kesharibhai84/tollgate/internal/api"
 	"github.com/kesharibhai84/tollgate/internal/auth"
+	"github.com/kesharibhai84/tollgate/internal/cache"
 	"github.com/kesharibhai84/tollgate/internal/config"
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/limits"
@@ -115,6 +116,18 @@ func run(log *slog.Logger) error {
 	limiter := limits.NewLimiter(rdb, cfg.Limits.ExpectedInstances, nil, lm)
 	budgets := limits.NewBudgets(rdb, cfg.Limits.BudgetReservationTTL, lm)
 
+	// Caches (DESIGN.md §6.7): exact entries in Redis, semantic ones in
+	// Postgres, embedded by a guarded embedder. Tenants switch them on in
+	// their policy files.
+	cm := cache.NewMetrics(reg)
+	copts := cache.Options{KV: rdb, Policies: policies, PolicyMetrics: pm, Config: cfg.Cache, Metrics: cm}
+	if e := cfg.Cache.Embedder; e != nil {
+		copts.Embedder = policy.GuardEmbedder(ollama.NewEmbedder(e.ID, e.BaseURL, e.Model, e.Prefix, upstream), e.Region, policies, pm)
+		copts.EmbedderRegion, copts.Vectors = e.Region, db
+		go pruneSemantic(ctx, db, log)
+	}
+	responses := cache.New(copts)
+
 	models, err := buildModels(cfg, upstream, policies, pm, log)
 	if err != nil {
 		return err
@@ -131,6 +144,7 @@ func run(log *slog.Logger) error {
 		PolicyMetrics:     pm,
 		Limiter:           limiter,
 		Budgets:           budgets,
+		Cache:             responses,
 	}, ex, log)
 
 	srv := &http.Server{
@@ -143,6 +157,29 @@ func run(log *slog.Logger) error {
 		// get per-write deadlines instead (internal/api/stream.go).
 	}
 	return serve(ctx, log, srv)
+}
+
+// pruneSemantic deletes expired semantic cache entries every 10 minutes.
+// Lookups already ignore them; this only keeps the table small.
+func pruneSemantic(ctx context.Context, db *store.DB, log *slog.Logger) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			for {
+				n, err := db.PruneSemantic(ctx, 1000)
+				if err != nil {
+					log.Warn("pruning the semantic cache failed", "err", err)
+				}
+				if err != nil || n < 1000 {
+					break
+				}
+			}
+		}
+	}
 }
 
 // buildModels creates a provider client for each configured provider, each
