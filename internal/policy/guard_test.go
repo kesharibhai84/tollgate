@@ -161,3 +161,68 @@ func TestGuardRecordModeCountsButAllows(t *testing.T) {
 		t.Errorf("tollgate_policy_egress_blocked_total = %v in record mode, want 0", v)
 	}
 }
+
+type countingEmbedder struct{ calls atomic.Int64 }
+
+func (*countingEmbedder) ID() string { return "embed" }
+
+func (e *countingEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	e.calls.Add(1)
+	return make([][]float32, len(texts)), nil
+}
+
+// The embedder is guarded like any provider (decision 37): the prompt
+// reaches it, so the policy decides.
+func TestGuardEmbedder(t *testing.T) {
+	st := policy.NewStore()
+	st.Set(mustSnapshot(t, acme)) // allows jp and local
+	inner := &countingEmbedder{}
+	reg := prometheus.NewRegistry()
+	local := policy.GuardEmbedder(inner, "local", st, policy.NewMetrics(reg))
+	if _, err := local.Embed(pinned(t, acme), []string{"x"}); err != nil || inner.calls.Load() != 1 {
+		t.Fatalf("allowed region: err %v, %d calls", err, inner.calls.Load())
+	}
+	us := policy.GuardEmbedder(inner, "us", st, policy.NewMetrics(prometheus.NewRegistry()))
+	for name, ctx := range map[string]context.Context{"outside the policy": pinned(t, acme), "no decision": context.Background()} {
+		if _, err := us.Embed(ctx, []string{"x"}); !errors.Is(err, policy.ErrEgressBlocked) {
+			t.Errorf("%s: err = %v, want ErrEgressBlocked", name, err)
+		}
+	}
+	if inner.calls.Load() != 1 {
+		t.Errorf("%d calls reached the embedder, want 1", inner.calls.Load())
+	}
+	// Live tightening applies to the embedder too.
+	ctx := pinned(t, acme)
+	st.Set(mustSnapshot(t, strings.Replace(acme, "[jp, local]", "[jp]", 1)))
+	if _, err := local.Embed(ctx, []string{"x"}); !errors.Is(err, policy.ErrEgressBlocked) {
+		t.Errorf("after tightening: err = %v, want ErrEgressBlocked", err)
+	}
+}
+
+// Verdict is the rule both the guard and the cache use (decision 34).
+func TestVerdict(t *testing.T) {
+	st := policy.NewStore()
+	st.Set(mustSnapshot(t, acme))
+	d := decide(t, mustSnapshot(t, acme), "acme-jp")
+	for _, c := range []struct {
+		id, region string
+		want       policy.Verdict
+	}{
+		{"mock-jp", "jp", policy.Allowed},
+		{"mock-us", "us", policy.Blocked},
+		{"mock-jp-2", "jp", policy.Blocked},
+	} {
+		if got := st.Verdict(d, c.id, c.region); got != c.want {
+			t.Errorf("Verdict(%s, %s) = %v, want %v", c.id, c.region, got, c.want)
+		}
+	}
+	rec := strings.Replace(acme, "mode: enforce", "mode: record", 1)
+	st.Set(mustSnapshot(t, rec))
+	if got := st.Verdict(decide(t, mustSnapshot(t, rec), "acme-jp"), "mock-us", "us"); got != policy.RecordOnly {
+		t.Errorf("record mode: Verdict = %v, want RecordOnly", got)
+	}
+	st.Set(mustSnapshot(t, globex)) // tenant removed live
+	if got := st.Verdict(d, "mock-jp", "jp"); got != policy.Blocked {
+		t.Errorf("tenant removed live: Verdict = %v, want Blocked", got)
+	}
+}

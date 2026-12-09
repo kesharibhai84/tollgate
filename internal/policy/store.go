@@ -202,31 +202,83 @@ func (g *guard) ChatStream(ctx context.Context, req *openai.ChatRequest) (provid
 }
 
 func (g *guard) check(ctx context.Context) error {
-	id := g.inner.ID()
+	return checkEgress(ctx, g.store, g.m, g.inner.ID(), g.region)
+}
+
+// GuardEmbedder is Guard for an embedding model: computing an embedding
+// sends the prompt to a model, so it is a data flow under the policy like
+// any other (DESIGN.md §6.3, decision 37).
+func GuardEmbedder(e provider.Embedder, region string, st *Store, m *Metrics) provider.Embedder {
+	return &embedGuard{inner: e, region: region, store: st, m: m}
+}
+
+type embedGuard struct {
+	inner  provider.Embedder
+	region string
+	store  *Store
+	m      *Metrics
+}
+
+func (g *embedGuard) ID() string { return g.inner.ID() }
+
+func (g *embedGuard) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	if err := checkEgress(ctx, g.store, g.m, g.inner.ID(), g.region); err != nil {
+		return nil, err
+	}
+	return g.inner.Embed(ctx, texts)
+}
+
+func checkEgress(ctx context.Context, st *Store, m *Metrics, id, region string) error {
 	pinned, ok := DecisionFrom(ctx)
 	if !ok {
-		g.m.egressBlocked(id)
+		m.egressBlocked(id)
 		return fmt.Errorf("%w: %w (provider %s)", ErrEgressBlocked, ErrNoDecision, id)
 	}
+	switch st.Verdict(pinned, id, region) {
+	case Allowed:
+		return nil
+	case RecordOnly:
+		m.recordOnly(id)
+		return nil
+	}
+	m.egressBlocked(id)
+	return fmt.Errorf("%w: provider %s (region %s) for tenant %q", ErrEgressBlocked, id, region, pinned.Tenant())
+}
+
+// Verdict is what the policy says about one provider for one request.
+type Verdict int
+
+const (
+	Blocked    Verdict = iota // refused
+	Allowed                   // allowed by the pinned Decision and the live policy
+	RecordOnly                // not allowed, but every policy involved is in record mode
+)
+
+// Verdict applies the egress rule (DESIGN.md §6.3) to provider id in
+// region: it must be allowed by the request's pinned Decision and by the
+// live snapshot. The egress guard and the cache both use it (decision 34),
+// so a cached answer is served under exactly the rule a call would be.
+func (st *Store) Verdict(pinned Decision, id, region string) Verdict {
 	var live Decision
 	liveFound := false
-	if s := g.store.Current(); s != nil {
+	if s := st.Current(); s != nil {
 		if d, err := s.Evaluate(pinned.Tenant()); err == nil {
 			live, liveFound = d, true
 		}
 	}
-	strict := pinned.Allows(id, g.region) && liveFound && live.Allows(id, g.region)
-	if strict {
-		return nil
+	if pinned.Allows(id, region) && liveFound && live.Allows(id, region) {
+		return Allowed
 	}
-	// Record mode lets the call through only if both decisions are in
-	// record mode or allow it. Without a live policy the mode is unknown,
-	// so the call is refused (DESIGN.md §6.4).
-	permits := func(d Decision) bool { return d.Mode() == ModeRecord || d.Allows(id, g.region) }
+	// Record mode lets it through only if both decisions are in record mode
+	// or allow it. Without a live policy the mode is unknown, so it is
+	// refused (DESIGN.md §6.4).
+	permits := func(d Decision) bool { return d.Mode() == ModeRecord || d.Allows(id, region) }
 	if liveFound && permits(pinned) && permits(live) {
-		g.m.recordOnly(id)
-		return nil
+		return RecordOnly
 	}
-	g.m.egressBlocked(id)
-	return fmt.Errorf("%w: provider %s (region %s) for tenant %q", ErrEgressBlocked, id, g.region, pinned.Tenant())
+	return Blocked
 }
+
+// RecordOnly counts something record mode let through that enforce mode
+// would have refused (tollgate_policy_would_deny_total).
+func (m *Metrics) RecordOnly(id string) { m.recordOnly(id) }

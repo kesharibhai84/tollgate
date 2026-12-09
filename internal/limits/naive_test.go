@@ -17,7 +17,8 @@ import (
 // tokens, then write them back minus one, as two commands) instead of the
 // Lua script. Its result depends on scheduling, so it reports rather than
 // asserts, and runs only when asked:
-//   TOLLGATE_EXPERIMENTS=1 go test -count=20 -run Naive -v ./internal/limits
+//
+//	TOLLGATE_EXPERIMENTS=1 go test -count=20 -run Naive -v ./internal/limits
 func TestNaiveCheckThenSetOvershoots(t *testing.T) {
 	if os.Getenv("TOLLGATE_EXPERIMENTS") == "" {
 		t.Skip("set TOLLGATE_EXPERIMENTS=1 to run")

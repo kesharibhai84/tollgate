@@ -32,6 +32,15 @@ type Provider interface {
 // caller asks for the next chunk when it is ready for it, so a slow client
 // naturally slows reading from the provider, and no goroutine is left
 // running if the caller stops early.
+// Embedder turns texts into vectors, for the semantic cache (DESIGN.md
+// §6.7). Like a Provider, it receives the prompt, so it is wrapped in the
+// egress guard (decision 37).
+type Embedder interface {
+	ID() string
+	// Embed returns one vector per text, in order.
+	Embed(ctx context.Context, texts []string) ([][]float32, error)
+}
+
 type Stream interface {
 	// Recv returns the next chunk, already translated to the OpenAI format.
 	// It returns io.EOF when the stream ended cleanly, a *Error when the

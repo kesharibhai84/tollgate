@@ -55,7 +55,8 @@ func TestPolicyFileRejected(t *testing.T) {
 	cases := map[string]struct{ yml, wantErr string }{
 		"typo in allowed_regions": {strings.Replace(acme, "allowed_regions", "alowed_regions", 1), "alowed_regions"},
 		"unknown top-level field": {acme + "owner: me\n", "owner"},
-		"cache not enforced yet":  {acme + "cache:\n  exact: true\n", "cache"},
+		"cache typo":              {acme + "cache:\n  exackt: true\n", "exackt"},
+		"sampled without a cache": {acme + "cache:\n  sampled: true\n", "sampled needs"},
 		"limits without burst":    {acme + "limits:\n  requests_per_minute: 600\n", "burst"},
 		"limits typo":             {acme + "limits:\n  request_per_minute: 600\n  burst: 5\n", "request_per_minute"},
 		"budget without max":      {acme + "budget:\n  monthly_usd: 20\n", "default_max_tokens"},
@@ -244,5 +245,23 @@ func TestLimitsAndBudget(t *testing.T) {
 	// A different limit is a different policy version.
 	if mustSnapshot(t, acme+"limits:\n  requests_per_minute: 1\n  burst: 1\n").Version() == mustSnapshot(t, acme).Version() {
 		t.Error("adding limits didn't change the version")
+	}
+}
+
+func TestCacheSettings(t *testing.T) {
+	d := decide(t, mustSnapshot(t, acme+"cache:\n  exact: true\n  semantic: true\n"), "acme-jp")
+	if c := d.Cache(); !c.Exact || !c.Semantic || c.Sampled {
+		t.Errorf("cache = %+v", c)
+	}
+	// Absent: everything off (decision 31).
+	if c := decide(t, mustSnapshot(t, acme), "acme-jp").Cache(); c != (policy.Cache{}) {
+		t.Errorf("cache without a section = %+v, want all off", c)
+	}
+	if mustSnapshot(t, acme+"cache:\n  exact: true\n").Version() == mustSnapshot(t, acme).Version() {
+		t.Error("switching the cache on didn't change the version")
+	}
+	// An all-false section is the same policy as no section.
+	if mustSnapshot(t, acme+"cache:\n  exact: false\n").Version() != mustSnapshot(t, acme).Version() {
+		t.Error("an all-off cache section changed the version")
 	}
 }

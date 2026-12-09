@@ -167,3 +167,52 @@ func TestFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestEmbed(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/embed" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = io.WriteString(w, `{"model":"nomic-embed-text","embeddings":[[0.6,0.8],[1,0]]}`)
+	}))
+	defer srv.Close()
+	e := ollama.NewEmbedder("embed", srv.URL+"/", "nomic-embed-text", "search_query: ", srv.Client())
+	vs, err := e.Embed(context.Background(), []string{"a", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) != 2 || vs[0][1] != 0.8 {
+		t.Errorf("vectors = %v", vs)
+	}
+	if in, _ := got["input"].([]any); len(in) != 2 || in[0] != "search_query: a" || got["model"] != "nomic-embed-text" {
+		t.Errorf("request = %v, want the prefix on every input", got)
+	}
+}
+
+func TestEmbedFailures(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+	}{
+		"server error":    {500, `{"error":"boom"}`},
+		"wrong count":     {200, `{"embeddings":[[1]]}`},
+		"not json":        {200, `nope`},
+		"model not found": {404, `{"error":"model not found"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer srv.Close()
+			_, err := ollama.NewEmbedder("embed", srv.URL, "m", "", srv.Client()).Embed(context.Background(), []string{"a", "b"})
+			var pe *provider.Error
+			if !errors.As(err, &pe) || pe.Provider != "embed" {
+				t.Fatalf("err = %v, want a provider.Error from embed", err)
+			}
+		})
+	}
+}

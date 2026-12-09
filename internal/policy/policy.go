@@ -42,6 +42,17 @@ type Policy struct {
 	Residency Residency `yaml:"residency" json:"residency"`
 	Limits    *Limits   `yaml:"limits" json:"limits,omitempty"` // nil: no rate limit (decision 23)
 	Budget    *Budget   `yaml:"budget" json:"budget,omitempty"` // nil: no budget (decision 23)
+	Cache     *Cache    `yaml:"cache" json:"cache,omitempty"`   // nil: no caching (decision 31)
+}
+
+// Cache says which caches may answer a tenant's requests (DESIGN.md §6.7).
+// Everything is off unless switched on (decision 31).
+type Cache struct {
+	Exact    bool `yaml:"exact" json:"exact"`
+	Semantic bool `yaml:"semantic" json:"semantic"`
+	// Sampled also caches requests that aren't at temperature 0, whose
+	// answers would normally vary (decision 32).
+	Sampled bool `yaml:"sampled" json:"sampled"`
 }
 
 // Limits is a tenant's request rate limit, shared by all gateway instances
@@ -134,6 +145,9 @@ func (p *Policy) validate() error {
 	if b := p.Budget; b != nil && b.DefaultMaxTokens < 1 {
 		errs = append(errs, errors.New("budget: default_max_tokens is required and must be >= 1"))
 	}
+	if c := p.Cache; c != nil && c.Sampled && !c.Exact && !c.Semantic {
+		errs = append(errs, errors.New("cache: sampled needs exact or semantic"))
+	}
 	return errors.Join(errs...)
 }
 
@@ -171,9 +185,16 @@ func NewSnapshot(ps ...*Policy) (*Snapshot, error) {
 			b := *p.Budget
 			d.budget = &b
 		}
+		if p.Cache != nil {
+			d.cache = *p.Cache
+		}
 		s.decisions[p.Tenant] = d
+		var cache *Cache
+		if d.cache != (Cache{}) {
+			cache = &d.cache
+		}
 		canon = append(canon, Policy{Tenant: p.Tenant, Mode: mode, Residency: Residency{
-			AllowedRegions: sorted(d.regions), DenyProviders: sorted(d.deny)}, Limits: d.limits, Budget: d.budget})
+			AllowedRegions: sorted(d.regions), DenyProviders: sorted(d.deny)}, Limits: d.limits, Budget: d.budget, Cache: cache})
 	}
 	slices.SortFunc(canon, func(a, b Policy) int { return cmpString(a.Tenant, b.Tenant) })
 	b, err := json.Marshal(canon)
@@ -215,6 +236,7 @@ type Decision struct {
 	regions, deny   map[string]struct{}
 	limits          *Limits // never written after NewSnapshot; returned by value
 	budget          *Budget
+	cache           Cache
 }
 
 func (d Decision) Tenant() string  { return d.tenant }
@@ -236,6 +258,9 @@ func (d Decision) Budget() (Budget, bool) {
 	}
 	return *d.budget, true
 }
+
+// Cache returns which caches the tenant has switched on (all off by default).
+func (d Decision) Cache() Cache { return d.cache }
 
 // Allows reports whether the policy allows a provider in region. In record
 // mode the answer is the same; callers decide what record mode does with it.

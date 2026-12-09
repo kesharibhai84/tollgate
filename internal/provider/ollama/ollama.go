@@ -156,22 +156,26 @@ func (c *Client) ChatStream(ctx context.Context, req *openai.ChatRequest) (provi
 
 // post sends the request and returns the response only if it is a 200.
 func (c *Client) post(ctx context.Context, body chatRequest) (*http.Response, error) {
+	return postJSON(ctx, c.http, c.id, c.baseURL+"/api/chat", body)
+}
+
+func postJSON(ctx context.Context, hc *http.Client, id, url string, body any) (*http.Response, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/chat", bytes.NewReader(b))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(b))
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	resp, err := c.http.Do(httpReq)
+	resp, err := hc.Do(httpReq)
 	if err != nil {
-		return nil, provider.TransportError(ctx, c.id, 0, err)
+		return nil, provider.TransportError(ctx, id, 0, err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
-		return nil, provider.StatusError(c.id, resp)
+		return nil, provider.StatusError(id, resp)
 	}
 	return resp, nil
 }
