@@ -11,3 +11,5 @@ limits:
 budget:
   monthly_usd: 20.00
   default_max_tokens: 1024   # sent upstream when a request sets no max_tokens
+cache:
+  exact: true                # identical requests at temperature 0 are answered from Redis

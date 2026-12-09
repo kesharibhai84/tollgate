@@ -89,3 +89,11 @@ redis:
 limits:
   expected_instances: 1  # the fallback limiter allows rate / this while Redis is down
   budget_reservation_ttl: 10m
+
+cache:
+  exact_ttl: 1h
+  # No embedder, so no semantic cache: on our eval no embedder and threshold
+  # kept false hits under 1% (eval/semantic-cache/results/summary.md).
+  # To try it anyway:
+  # embedder: {id: ollama-embed, base_url: "http://127.0.0.1:11434", model: nomic-embed-text, region: local, prefix: "clustering: "}
+  # semantic_threshold: 0.95
