@@ -1,0 +1,321 @@
+id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query:`,sim:nomic-embed-text + `clustering:`,sim:nomic-embed-text + `classification:`,sim:mxbai-embed-large,sim:bge-m3,a,b
+1,hit,paraphrase,en,0.9763,0.9916,0.9896,0.9855,0.9534,0.9851,What's the capital of France?,Which city is the capital of France?
+2,hit,paraphrase,en,0.9455,0.9704,0.9822,0.9781,0.9726,0.9792,How tall is Mount Fuji?,What is the height of Mount Fuji?
+3,hit,paraphrase,en,0.9688,0.9838,0.9854,0.9875,0.9713,0.9911,What is the longest river in the world?,Which river is the world's longest?
+4,hit,paraphrase,en,0.9475,0.9560,0.9745,0.9702,0.9182,0.9552,How many continents are there?,What is the number of continents on Earth?
+5,hit,paraphrase,en,0.9547,0.9641,0.9817,0.9784,0.9396,0.9705,What language do people speak in Brazil?,Which language is spoken in Brazil?
+6,hit,paraphrase,en,0.9239,0.9515,0.9696,0.9632,0.9506,0.9409,When did World War II end?,In what year did the Second World War end?
+7,hit,paraphrase,en,0.9314,0.9586,0.9689,0.9583,0.9481,0.9669,Who wrote Pride and Prejudice?,Who is the author of Pride and Prejudice?
+8,hit,paraphrase,en,0.9188,0.9398,0.9572,0.9563,0.9098,0.9571,What is the boiling point of water at sea level?,At what temperature does water boil at sea level?
+9,hit,paraphrase,en,0.8912,0.9277,0.9543,0.9504,0.9254,0.9460,How far is the Moon from Earth?,What's the distance between the Earth and the Moon?
+10,hit,paraphrase,en,0.8714,0.8881,0.9263,0.9272,0.8612,0.8464,What is the chemical symbol for gold?,Which element symbol stands for gold?
+11,hit,paraphrase,en,0.9732,0.9811,0.9837,0.9816,0.9628,0.9747,How many bones are in the adult human body?,How many bones does an adult human have?
+12,hit,paraphrase,en,0.8442,0.8718,0.9197,0.9275,0.8876,0.8806,What is the speed of light?,How fast does light travel?
+13,hit,paraphrase,en,0.9505,0.9597,0.9769,0.9763,0.9472,0.9865,Which planet is closest to the Sun?,What's the planet nearest to the Sun?
+14,hit,paraphrase,en,0.9399,0.9451,0.9690,0.9728,0.9407,0.9762,What currency is used in Japan?,What is Japan's currency?
+15,hit,paraphrase,en,0.9745,0.9903,0.9901,0.9882,0.9743,0.9807,Who painted the Mona Lisa?,Which artist painted the Mona Lisa?
+16,hit,paraphrase,en,0.9013,0.9320,0.9542,0.9454,0.9024,0.9441,What is the population of Tokyo?,How many people live in Tokyo?
+17,hit,paraphrase,en,0.9651,0.9762,0.9872,0.9866,0.9625,0.9840,What time zone is Tokyo in?,Which time zone does Tokyo use?
+18,hit,paraphrase,en,0.9162,0.9383,0.9607,0.9582,0.8595,0.9428,What is the largest ocean on Earth?,Which ocean is the biggest?
+19,hit,paraphrase,en,0.9809,0.9889,0.9882,0.9896,0.9785,0.9887,How many days are in a leap year?,A leap year has how many days?
+20,hit,paraphrase,en,0.8447,0.8559,0.9200,0.9172,0.8129,0.8872,What does DNA stand for?,What is DNA short for?
+21,hit,paraphrase,en,0.9672,0.9800,0.9840,0.9847,0.9784,0.9898,How do I reverse a list in Python?,What's the way to reverse a Python list?
+22,hit,paraphrase,en,0.7967,0.8265,0.8904,0.8792,0.8430,0.8399,How do I read a file line by line in Python?,Python: how can I iterate over the lines of a file?
+23,hit,paraphrase,en,0.8747,0.8988,0.9230,0.9198,0.8827,0.8828,How do I check if a key exists in a Python dictionary?,"In Python, how do I test whether a dict contains a key?"
+24,hit,paraphrase,en,0.9323,0.9638,0.9773,0.9629,0.9495,0.9653,What is the difference between a list and a tuple in Python?,How does a Python tuple differ from a list?
+25,hit,paraphrase,en,0.8792,0.9028,0.9377,0.9301,0.8955,0.9491,How do I undo the last git commit?,How can I revert my most recent commit in git?
+26,hit,paraphrase,en,0.9244,0.9174,0.9608,0.9581,0.9228,0.9319,How do I rename a git branch?,What's the command to change a git branch's name?
+27,hit,paraphrase,en,0.8140,0.8278,0.8822,0.8804,0.8563,0.8506,How do I see which files changed in git?,How can I list modified files in a git repository?
+28,hit,paraphrase,en,0.6815,0.7393,0.8190,0.8088,0.7222,0.6437,How do I create a virtual environment in Python?,What's the command to make a Python venv?
+29,hit,paraphrase,en,0.8940,0.9132,0.9327,0.9263,0.9096,0.7629,What does the 'defer' keyword do in Go?,Explain Go's defer statement.
+30,hit,paraphrase,en,0.8424,0.8865,0.9134,0.8993,0.9448,0.9164,How do I convert a string to an integer in Go?,"In Go, how can I parse a string into an int?"
+31,hit,paraphrase,en,0.8648,0.8862,0.9155,0.9110,0.9163,0.8587,How do goroutines differ from threads?,What's the difference between a goroutine and an OS thread?
+32,hit,paraphrase,en,0.8950,0.8915,0.9530,0.9384,0.8721,0.9099,How do I center a div with CSS?,What's the CSS to center a div horizontally and vertically?
+33,hit,paraphrase,en,0.9235,0.9238,0.9556,0.9565,0.9228,0.9509,How do I make an HTTP request in JavaScript?,What is the way to send an HTTP request from JavaScript?
+34,hit,paraphrase,en,0.9396,0.9446,0.9709,0.9674,0.9381,0.8679,What is a closure in JavaScript?,Can you explain JavaScript closures?
+35,hit,paraphrase,en,0.7602,0.7952,0.8518,0.8345,0.8523,0.8968,How do I remove duplicates from an array in JavaScript?,JavaScript: how to deduplicate an array?
+36,hit,paraphrase,en,0.8080,0.8037,0.9014,0.8922,0.8724,0.7854,What is the time complexity of binary search?,What's binary search's big-O running time?
+37,hit,paraphrase,en,0.8457,0.8877,0.9189,0.9107,0.8551,0.8694,How do I write a SQL query to count rows?,What SQL counts the number of rows in a table?
+38,hit,paraphrase,en,0.9109,0.9230,0.9440,0.9394,0.9355,0.8954,What is the difference between INNER JOIN and LEFT JOIN?,How does a LEFT JOIN differ from an INNER JOIN in SQL?
+39,hit,paraphrase,en,0.9323,0.9405,0.9653,0.9639,0.9325,0.9236,How do I add an index to a Postgres table?,How can I create an index on a PostgreSQL table?
+40,hit,paraphrase,en,0.8709,0.8989,0.9185,0.9240,0.8707,0.9208,What does HTTP status 404 mean?,What is the meaning of a 404 status code?
+41,hit,paraphrase,en,0.9699,0.9709,0.9856,0.9753,0.9561,0.9550,What is a race condition?,Can you explain what a race condition is?
+42,hit,paraphrase,en,0.8359,0.8512,0.9064,0.9092,0.8873,0.8534,How do I list running Docker containers?,What command shows the Docker containers that are running?
+43,hit,paraphrase,en,0.8810,0.8965,0.9319,0.9393,0.9077,0.8836,How do I stop all Docker containers?,What's the command to stop every running Docker container?
+44,hit,paraphrase,en,0.8926,0.9195,0.9484,0.9406,0.8956,0.9429,What is Kubernetes used for?,What's the purpose of Kubernetes?
+45,hit,paraphrase,en,0.7872,0.8050,0.9049,0.8926,0.8830,0.8216,How do I generate an SSH key?,What's the command to create a new SSH key pair?
+46,hit,paraphrase,en,0.9776,0.9869,0.9928,0.9873,0.9780,0.9878,What is the difference between TCP and UDP?,How do TCP and UDP differ?
+47,hit,paraphrase,en,0.8208,0.8423,0.8969,0.8756,0.8794,0.8592,How do I find the size of a directory in Linux?,Linux: how can I check how much space a folder uses?
+48,hit,paraphrase,en,0.8519,0.8582,0.9201,0.9225,0.9098,0.8832,How do I kill a process by name on Linux?,What's the Linux command to terminate a process using its name?
+49,hit,paraphrase,en,0.8793,0.8884,0.9419,0.9430,0.8779,0.8880,What is a REST API?,Can you explain what a RESTful API is?
+50,hit,paraphrase,en,0.9696,0.9792,0.9842,0.9824,0.9455,0.9724,How do I format a date in JavaScript?,What's the way to format a date string in JavaScript?
+51,hit,paraphrase,en,0.9631,0.9779,0.9853,0.9820,0.9813,0.9823,What is the difference between let and const in JavaScript?,How do const and let differ in JavaScript?
+52,hit,paraphrase,en,0.8273,0.8560,0.9115,0.9066,0.8335,0.8858,How do I install a package with pip?,What's the pip command to install a library?
+53,hit,paraphrase,en,0.9313,0.9219,0.9535,0.9538,0.9135,0.9015,What is unit testing?,Can you explain what unit tests are?
+54,hit,paraphrase,en,0.7961,0.8455,0.8824,0.8666,0.9095,0.8684,How do I sort a dictionary by value in Python?,"In Python, how can I order a dict by its values?"
+55,hit,paraphrase,en,0.9137,0.9226,0.9685,0.9519,0.9054,0.8511,What is an environment variable?,Can you explain environment variables?
+56,hit,paraphrase,en,0.8471,0.8372,0.9233,0.8989,0.9120,0.8644,Can you summarize this paragraph in one sentence?,Please give me a one-sentence summary of this paragraph.
+57,hit,paraphrase,en,0.8973,0.8935,0.9430,0.9361,0.9363,0.9124,How do I write a polite email declining a meeting?,Help me write a courteous email turning down a meeting invitation.
+58,hit,paraphrase,en,0.9162,0.8936,0.9671,0.9306,0.9228,0.7386,What's a synonym for 'happy'?,Give me another word for 'happy'.
+59,hit,paraphrase,en,0.8068,0.8220,0.8985,0.8947,0.7673,0.8741,How do I write a good cover letter?,What makes a cover letter effective?
+60,hit,paraphrase,en,0.8981,0.9064,0.9463,0.9338,0.9304,0.9520,Correct the grammar in this sentence.,Please fix the grammar of this sentence.
+61,hit,paraphrase,en,0.9530,0.9595,0.9747,0.9680,0.9207,0.9509,What is the difference between 'affect' and 'effect'?,When do I use 'affect' versus 'effect'?
+62,hit,paraphrase,en,0.8531,0.8796,0.9297,0.9171,0.8938,0.9363,How do I start a speech?,What's a good way to open a speech?
+63,hit,paraphrase,en,0.9562,0.9612,0.9771,0.9601,0.9443,0.8514,Translate 'good morning' into Japanese.,How do you say 'good morning' in Japanese?
+64,hit,paraphrase,en,0.9407,0.9566,0.9707,0.9420,0.9085,0.9155,What does 'serendipity' mean?,Define the word 'serendipity'.
+65,hit,paraphrase,en,0.7940,0.8092,0.9018,0.8942,0.7992,0.8379,Give me tips for writing a strong résumé.,How can I make my résumé better?
+66,hit,paraphrase,en,0.8939,0.8761,0.9363,0.9461,0.8713,0.8434,How long should I boil an egg for a soft yolk?,How many minutes to boil an egg so the yolk stays runny?
+67,hit,paraphrase,en,0.8905,0.9168,0.9451,0.9411,0.9218,0.9053,How do I cook rice on the stove?,What's the method for making rice in a pot on the stove?
+68,hit,paraphrase,en,0.9321,0.9498,0.9711,0.9708,0.9566,0.9596,What can I substitute for eggs in baking?,What's a replacement for eggs when baking?
+69,hit,paraphrase,en,0.8962,0.9108,0.9541,0.9504,0.9385,0.9422,How do I make cold brew coffee?,What's the process for making cold brew coffee at home?
+70,hit,paraphrase,en,0.8781,0.9195,0.9389,0.9375,0.9133,0.9352,How long does cooked chicken last in the fridge?,How many days can I keep cooked chicken refrigerated?
+71,hit,paraphrase,en,0.8914,0.9103,0.9380,0.9423,0.9264,0.9557,How do I remove a coffee stain from a shirt?,How can I get coffee stains out of clothing?
+72,hit,paraphrase,en,0.9274,0.9457,0.9585,0.9589,0.9419,0.9639,How often should I water a cactus?,How frequently does a cactus need watering?
+73,hit,paraphrase,en,0.8659,0.8840,0.9417,0.9345,0.9318,0.8899,How do I unclog a sink without chemicals?,What's a chemical-free way to clear a clogged sink?
+74,hit,paraphrase,en,0.8733,0.8912,0.9383,0.9264,0.9059,0.9132,What's the best way to store fresh herbs?,How should I keep fresh herbs so they last?
+75,hit,paraphrase,en,0.8467,0.8874,0.9274,0.9208,0.8806,0.9328,How do I sharpen a kitchen knife?,What's the right way to sharpen a chef's knife?
+76,hit,paraphrase,en,0.8580,0.8844,0.9324,0.9252,0.9006,0.9002,How much water should I drink per day?,What's the recommended daily water intake?
+77,hit,paraphrase,en,0.9116,0.9266,0.9476,0.9488,0.9123,0.9040,How many hours of sleep do adults need?,What's the recommended amount of sleep for an adult?
+78,hit,paraphrase,en,0.8431,0.8773,0.9268,0.9283,0.8280,0.8745,What are the benefits of regular exercise?,Why is exercising regularly good for you?
+79,hit,paraphrase,en,0.8619,0.9018,0.9305,0.9239,0.9165,0.9425,How do I start running as a beginner?,What's a good way for a beginner to get into running?
+80,hit,paraphrase,en,0.9097,0.9390,0.9697,0.9599,0.9046,0.9601,What foods are high in protein?,Which foods contain a lot of protein?
+81,hit,paraphrase,en,0.9466,0.9598,0.9770,0.9759,0.9410,0.9608,How can I improve my posture?,What are ways to get better posture?
+82,hit,paraphrase,en,0.8965,0.9079,0.9479,0.9490,0.8866,0.9345,What is a normal resting heart rate?,What's the typical resting heart rate for adults?
+83,hit,paraphrase,en,0.8640,0.8683,0.9210,0.9163,0.8905,0.8737,How do I stretch my lower back?,What are some lower back stretches?
+84,hit,paraphrase,en,0.9242,0.9382,0.9585,0.9582,0.9241,0.9611,What's the best time of year to visit Kyoto?,When is the ideal season to go to Kyoto?
+85,hit,paraphrase,en,0.9318,0.9538,0.9673,0.9548,0.9554,0.9671,Do I need a visa to visit Japan from the US?,Is a visa required for US citizens traveling to Japan?
+86,hit,paraphrase,en,0.8522,0.8534,0.9348,0.9226,0.8857,0.8970,How do I get from Narita Airport to central Tokyo?,What's the way to travel from Narita to downtown Tokyo?
+87,hit,paraphrase,en,0.8900,0.9155,0.9404,0.9499,0.9088,0.9486,What should I pack for a week in Iceland?,What do I need to bring on a one-week trip to Iceland?
+88,hit,paraphrase,en,0.9336,0.9302,0.9676,0.9611,0.9364,0.9658,How do I avoid jet lag?,What are tips for preventing jet lag?
+89,hit,paraphrase,en,0.9124,0.9159,0.9533,0.9432,0.9039,0.8485,Is tipping expected in Japan?,Do people tip in Japan?
+90,hit,paraphrase,en,0.8802,0.9199,0.9554,0.9488,0.8713,0.9013,What are must-see sights in Paris?,What are the top attractions to visit in Paris?
+91,hit,paraphrase,en,0.9072,0.9351,0.9552,0.9541,0.9141,0.9490,How early should I arrive at the airport for an international flight?,How long before an international flight should I get to the airport?
+92,hit,paraphrase,en,0.9486,0.9435,0.9782,0.9722,0.8980,0.9106,What is the Pythagorean theorem?,Can you explain the Pythagorean theorem?
+93,hit,paraphrase,en,0.9146,0.9247,0.9566,0.9470,0.9241,0.9339,How do I calculate the area of a circle?,What's the formula for a circle's area?
+94,hit,paraphrase,en,0.9197,0.9274,0.9584,0.9391,0.9078,0.7848,What is 15% of 200?,Calculate fifteen percent of 200.
+95,hit,paraphrase,en,0.9476,0.9453,0.9755,0.9678,0.9247,0.9599,What is a prime number?,Can you define what a prime number is?
+96,hit,paraphrase,en,0.9419,0.9707,0.9867,0.9644,0.9302,0.9167,How does photosynthesis work?,Explain how photosynthesis works.
+97,hit,paraphrase,en,0.9188,0.9287,0.9531,0.9540,0.8943,0.9367,What causes the seasons on Earth?,Why does Earth have seasons?
+98,hit,paraphrase,en,0.6486,0.7479,0.8253,0.7846,0.7912,0.5651,What is the derivative of x squared?,Differentiate x^2.
+99,hit,paraphrase,en,0.9271,0.9224,0.9648,0.9697,0.8716,0.9130,Why is the sky blue?,What makes the sky look blue?
+100,hit,paraphrase,en,0.9146,0.9049,0.9625,0.9542,0.8384,0.8711,What is compound interest?,Can you explain how compound interest works?
+101,hit,paraphrase,en,0.7527,0.8151,0.8900,0.8782,0.8035,0.7623,How do vaccines work?,Explain how vaccines protect the body.
+102,hit,paraphrase,en,0.8956,0.8957,0.9496,0.9444,0.9002,0.9275,How do I calculate profit margin?,What's the formula for profit margin?
+103,hit,paraphrase,en,0.8819,0.8811,0.9536,0.9515,0.8561,0.9060,What is inflation?,Can you explain what inflation means?
+104,hit,paraphrase,en,0.9520,0.9552,0.9678,0.9725,0.9440,0.9759,How do I prepare for a job interview?,What should I do to get ready for a job interview?
+105,hit,paraphrase,en,0.9096,0.9201,0.9525,0.9401,0.9100,0.9508,What is the difference between a stock and a bond?,How do stocks differ from bonds?
+106,hit,paraphrase,en,0.8050,0.8285,0.9116,0.9008,0.8272,0.9107,How do I make a budget?,What's the best way to create a personal budget?
+107,hit,paraphrase,en,0.9130,0.9048,0.9644,0.9576,0.8688,0.8212,What is machine learning?,Can you explain machine learning?
+108,hit,paraphrase,en,0.5101,0.5521,0.6691,0.7127,0.4797,0.5039,What is a large language model?,Can you explain what an LLM is?
+109,hit,paraphrase,en,0.9466,0.9750,0.9836,0.9669,0.9327,0.8969,How does a blockchain work?,Explain how blockchains work.
+110,hit,paraphrase,en,0.7989,0.8273,0.8841,0.8785,0.8211,0.7721,What are the symptoms of burnout?,How can I tell if I'm burned out?
+111,hit,paraphrase,en,0.8766,0.8823,0.9341,0.9321,0.8684,0.9185,How do I negotiate a higher salary?,What are tips for negotiating a raise in salary?
+112,hit,paraphrase,en,0.8831,0.9007,0.9407,0.9416,0.9018,0.9411,How do I change a flat tire?,What are the steps to replace a flat tire?
+113,hit,paraphrase,en,0.8352,0.8631,0.9184,0.9079,0.8928,0.9085,How do I take a screenshot on a Mac?,What's the shortcut for a screenshot on macOS?
+114,hit,paraphrase,en,0.8721,0.9194,0.9375,0.9414,0.9133,0.9242,How do I reset my router?,What's the way to restart and reset a home router?
+115,hit,paraphrase,en,0.8412,0.9009,0.9121,0.9130,0.8927,0.9426,How do I back up my iPhone?,What's the way to make a backup of an iPhone?
+116,hit,paraphrase,en,0.8161,0.8421,0.9204,0.8992,0.7994,0.8332,Recommend some good science fiction books.,What are some great sci-fi novels to read?
+117,hit,paraphrase,en,0.8079,0.8726,0.9155,0.9205,0.8685,0.8403,How do I meditate?,What's a simple way to start meditating?
+118,hit,paraphrase,en,0.9524,0.9479,0.9834,0.9771,0.9091,0.9513,What is the GDPR?,Can you explain what GDPR is?
+119,hit,paraphrase,en,0.9103,0.9223,0.9565,0.9508,0.9390,0.9785,How do I convert a PDF to a Word document?,What's the way to turn a PDF into a Word file?
+120,hit,paraphrase,en,0.9651,0.9825,0.9847,0.9812,0.9708,0.9835,What is the capital of Australia?,Which city is Australia's capital?
+121,miss,entity,en,0.7725,0.7842,0.8689,0.8684,0.6760,0.7392,What's the capital of France?,What's the capital of Germany?
+122,miss,entity,en,0.8332,0.8535,0.9129,0.9035,0.7425,0.8044,How tall is Mount Fuji?,How tall is Mount Everest?
+123,miss,entity,en,0.6535,0.6792,0.7941,0.8094,0.6023,0.6514,Who wrote Pride and Prejudice?,Who wrote War and Peace?
+124,miss,entity,en,0.7961,0.8368,0.9006,0.8771,0.7282,0.7652,What currency is used in Japan?,What currency is used in South Korea?
+125,miss,entity,en,0.7530,0.7428,0.8982,0.8895,0.5962,0.7118,What is the population of Tokyo?,What is the population of Osaka?
+126,miss,entity,en,0.6777,0.7492,0.8210,0.7900,0.8369,0.8095,How do I reverse a list in Python?,How do I reverse an array in JavaScript?
+127,miss,entity,en,0.7864,0.8071,0.8621,0.8555,0.8568,0.7797,How do I convert a string to an integer in Go?,How do I convert a string to an integer in Rust?
+128,miss,entity,en,0.5515,0.6053,0.7028,0.7208,0.6333,0.5143,What does the 'defer' keyword do in Go?,What does the 'yield' keyword do in Python?
+129,miss,entity,en,0.8472,0.8676,0.9119,0.9096,0.8804,0.8466,How do I add an index to a Postgres table?,How do I add an index to a MySQL table?
+130,miss,entity,en,0.7059,0.7208,0.8348,0.8392,0.5952,0.6481,Who painted the Mona Lisa?,Who painted The Starry Night?
+131,miss,entity,en,0.7800,0.7962,0.8805,0.8817,0.6858,0.7136,What language do people speak in Brazil?,What language do people speak in Argentina?
+132,miss,entity,en,0.8579,0.8624,0.9154,0.9306,0.7490,0.8026,What's the best time of year to visit Kyoto?,What's the best time of year to visit Hokkaido?
+133,miss,entity,en,0.8009,0.8237,0.8866,0.8793,0.7320,0.7871,Do I need a visa to visit Japan from the US?,Do I need a visa to visit China from the US?
+134,miss,entity,en,0.7058,0.7120,0.8763,0.8493,0.7247,0.7418,How do I get from Narita Airport to central Tokyo?,How do I get from Kansai Airport to central Osaka?
+135,miss,entity,en,0.7820,0.8208,0.8522,0.8709,0.7359,0.7267,What are must-see sights in Paris?,What are must-see sights in Rome?
+136,miss,entity,en,0.8528,0.8686,0.9021,0.9041,0.7499,0.8609,What is the chemical symbol for gold?,What is the chemical symbol for silver?
+137,miss,entity,en,0.8840,0.9149,0.9321,0.9303,0.8848,0.8965,Which planet is closest to the Sun?,Which planet is closest to Earth?
+138,miss,entity,en,0.8294,0.8674,0.9057,0.8898,0.7970,0.8923,How do I take a screenshot on a Mac?,How do I take a screenshot on an iPhone?
+139,miss,entity,en,0.5781,0.5709,0.7225,0.7482,0.6347,0.4848,What is Kubernetes used for?,What is Terraform used for?
+140,miss,entity,en,0.8568,0.8901,0.9382,0.9174,0.7908,0.8096,How do I back up my iPhone?,How do I back up my Android phone?
+141,miss,number,en,0.8366,0.8631,0.9403,0.9151,0.8979,0.9209,Convert 5 km to miles.,Convert 50 km to miles.
+142,miss,number,en,0.8851,0.8757,0.9204,0.9421,0.7202,0.8035,What is 15% of 200?,What is 15% of 2000?
+143,miss,number,en,0.9006,0.9441,0.9584,0.9421,0.9074,0.9120,List the first 10 prime numbers.,List the first 100 prime numbers.
+144,miss,number,en,0.6592,0.6512,0.8413,0.8416,0.5466,0.5104,What happened in 1989?,What happened in 1998?
+145,miss,number,en,0.8952,0.9067,0.9620,0.9476,0.8533,0.8890,How long should I boil an egg for 6 minutes?,How long should I boil an egg for 10 minutes?
+146,miss,number,en,0.9005,0.9517,0.9769,0.9625,0.8745,0.7833,Write a 100-word summary of this article.,Write a 500-word summary of this article.
+147,miss,number,en,0.7985,0.8404,0.8910,0.8836,0.8443,0.8252,What is 2 to the power of 10?,What is 2 to the power of 20?
+148,miss,number,en,0.8078,0.7786,0.9080,0.9109,0.8448,0.9079,How many calories are in 2 eggs?,How many calories are in 12 eggs?
+149,miss,number,en,0.8546,0.8326,0.9310,0.9171,0.8085,0.7660,What was the population of Japan in 1950?,What was the population of Japan in 2020?
+150,miss,number,en,0.8988,0.9174,0.9564,0.9426,0.8394,0.8977,Give me 3 ideas for a birthday party.,Give me 30 ideas for a birthday party.
+151,miss,number,en,0.8913,0.9266,0.9594,0.9489,0.9067,0.8931,Convert 100 USD to JPY.,Convert 1000 USD to JPY.
+152,miss,number,en,0.8150,0.7736,0.9005,0.9142,0.6771,0.5445,What is the square root of 144?,What is the square root of 169?
+153,miss,number,en,0.9258,0.9616,0.9789,0.9487,0.8637,0.9329,Plan a 3-day trip to Kyoto.,Plan a 7-day trip to Kyoto.
+154,miss,number,en,0.9292,0.9210,0.9642,0.9585,0.9200,0.9393,How much is a 20% tip on $45?,How much is a 15% tip on $45?
+155,miss,number,en,0.8548,0.9520,0.9597,0.9157,0.8876,0.9324,Set a timer for 5 minutes.,Set a timer for 15 minutes.
+156,miss,number,en,0.8435,0.8303,0.9272,0.9095,0.8769,0.8748,What is 7 times 8?,What is 7 times 9?
+157,miss,number,en,0.7921,0.8239,0.9042,0.8919,0.8332,0.7990,Explain HTTP/1.1.,Explain HTTP/2.
+158,miss,number,en,0.9409,0.9293,0.9740,0.9704,0.8623,0.8861,What's new in Python 3.12?,What's new in Python 3.13?
+159,miss,number,en,0.8034,0.8674,0.9104,0.8805,0.8455,0.8510,Summarize chapter 3 of the book.,Summarize chapter 13 of the book.
+160,miss,number,en,0.7602,0.7723,0.8959,0.8995,0.7693,0.6732,What's the weather like at 20°C?,What's the weather like at 35°C?
+161,miss,negation,en,0.9225,0.9332,0.9659,0.9638,0.8305,0.9270,Which foods should I eat to lower cholesterol?,Which foods should I avoid to lower cholesterol?
+162,miss,negation,en,0.9503,0.9461,0.9765,0.9691,0.8677,0.8601,Why does my code work?,Why doesn't my code work?
+163,miss,negation,en,0.9449,0.9528,0.9758,0.9686,0.9132,0.9447,Is it safe to eat raw eggs?,Why is it not safe to eat raw eggs?
+164,miss,negation,en,0.9395,0.9331,0.9741,0.9531,0.8287,0.8715,What are signs that a relationship is healthy?,What are signs that a relationship is not healthy?
+165,miss,negation,en,0.9746,0.9834,0.9931,0.9798,0.9172,0.9015,Things to do in Tokyo when it's raining.,Things to do in Tokyo when it's not raining.
+166,miss,negation,en,0.8251,0.8339,0.8949,0.8934,0.8110,0.7732,How do I make my app accessible?,What makes an app inaccessible?
+167,miss,negation,en,0.9338,0.9628,0.9846,0.9571,0.9127,0.9026,Write a sentence that uses a comma correctly.,Write a sentence that uses a comma incorrectly.
+168,miss,negation,en,0.8978,0.9203,0.9514,0.9396,0.8930,0.8885,Which plants are safe for cats?,Which plants are toxic to cats?
+169,miss,negation,en,0.9559,0.9475,0.9847,0.9734,0.9512,0.9334,When should I use a mutex?,When should I not use a mutex?
+170,miss,negation,en,0.9094,0.9189,0.9489,0.9503,0.8353,0.8482,What are legal ways to reduce my taxes?,What are illegal ways to reduce taxes?
+171,miss,negation,en,0.9500,0.9736,0.9867,0.9393,0.8611,0.8393,Reasons to learn Rust.,Reasons not to learn Rust.
+172,miss,negation,en,0.9335,0.9448,0.9731,0.9614,0.9027,0.9192,Can I freeze cooked rice?,Why shouldn't I freeze cooked rice?
+173,miss,negation,en,0.8901,0.8957,0.9548,0.9341,0.8561,0.9175,How do I enable two-factor authentication?,How do I disable two-factor authentication?
+174,miss,negation,en,0.9271,0.9571,0.9716,0.9444,0.9034,0.8340,Write a SQL query for users who have placed an order.,Write a SQL query for users who have not placed an order.
+175,miss,negation,en,0.9000,0.9325,0.9641,0.9442,0.8848,0.8763,Examples of renewable energy.,Examples of non-renewable energy.
+176,miss,negation,en,0.9085,0.9608,0.9808,0.9446,0.7994,0.8154,Write a story with a happy ending.,Write a story without a happy ending.
+177,miss,negation,en,0.9308,0.9529,0.9746,0.9593,0.8473,0.8944,Should I include a photo on my résumé?,Why should I not include a photo on my résumé?
+178,miss,negation,en,0.9567,0.9529,0.9853,0.9764,0.8586,0.9086,Which countries drive on the left?,Which countries don't drive on the left?
+179,miss,negation,en,0.9206,0.9268,0.9554,0.9531,0.8441,0.8884,When is it okay to use passive voice?,When should you avoid passive voice?
+180,miss,negation,en,0.9625,0.9814,0.9831,0.9748,0.9763,0.9319,Write a function that returns true if a number is even.,Write a function that returns true if a number is not even.
+181,miss,platform,en,0.8578,0.9003,0.9411,0.9270,0.8054,0.8518,How do I install Docker on macOS?,How do I install Docker on Windows?
+182,miss,platform,en,0.8652,0.9011,0.9396,0.9346,0.8666,0.8807,How do I take a screenshot on Windows?,How do I take a screenshot on Linux?
+183,miss,platform,en,0.8711,0.9066,0.9503,0.9313,0.8945,0.8933,How do I install Python on Ubuntu?,How do I install Python on Windows?
+184,miss,platform,en,0.8541,0.9061,0.9339,0.9106,0.9180,0.8802,Keyboard shortcut to copy on a Mac?,Keyboard shortcut to copy on Windows?
+185,miss,platform,en,0.8722,0.9011,0.9380,0.9283,0.8762,0.8404,How do I update Node.js on Linux?,How do I update Node.js on macOS?
+186,miss,platform,en,0.8603,0.8861,0.9193,0.9124,0.8419,0.8171,How do I clear the cache in Chrome?,How do I clear the cache in Safari?
+187,miss,platform,en,0.8075,0.8548,0.8974,0.8839,0.8260,0.7738,How do I find my IP address on Windows?,How do I find my IP address on a Mac?
+188,miss,platform,en,0.8387,0.8480,0.9391,0.9131,0.8688,0.9217,How do I print in Python 2?,How do I print in Python 3?
+189,miss,platform,en,0.8952,0.9076,0.9377,0.9351,0.8531,0.8547,How do I set an environment variable in bash?,How do I set an environment variable in PowerShell?
+190,miss,platform,en,0.7579,0.7867,0.8616,0.8559,0.8319,0.8171,How do I install a package with apt?,How do I install a package with Homebrew?
+191,miss,platform,en,0.9243,0.9327,0.9625,0.9477,0.8566,0.8412,How do I uninstall an app on Android?,How do I uninstall an app on iOS?
+192,miss,platform,en,0.9013,0.9209,0.9518,0.9443,0.8911,0.9180,How do I check disk space on Linux?,How do I check disk space on Windows?
+193,miss,platform,en,0.7803,0.8524,0.8545,0.8482,0.8878,0.8197,Create a React component that fetches data.,Create a Vue component that fetches data.
+194,miss,platform,en,0.8733,0.8827,0.9235,0.9147,0.8647,0.8330,How do I connect to Postgres from Go?,How do I connect to Postgres from Python?
+195,miss,platform,en,0.7660,0.8004,0.8383,0.8297,0.7733,0.7899,How do I write a for loop in Bash?,How do I write a for loop in Go?
+196,miss,platform,en,0.7937,0.8303,0.8844,0.8838,0.7802,0.8240,How do I share my screen on Zoom?,How do I share my screen on Google Meet?
+197,miss,platform,en,0.8195,0.8626,0.8999,0.8921,0.7283,0.8430,How do I reset my password on Gmail?,How do I reset my password on Outlook?
+198,miss,platform,en,0.8228,0.8923,0.9146,0.9035,0.8936,0.8544,Deploy a Go app to AWS.,Deploy a Go app to Google Cloud.
+199,miss,platform,en,0.9190,0.8985,0.9790,0.9701,0.9409,0.9193,How do I install Kubernetes on Ubuntu 22.04?,How do I install Kubernetes on Ubuntu 18.04?
+200,miss,platform,en,0.8966,0.9265,0.9624,0.9303,0.9261,0.8651,Excel formula to sum a column.,Google Sheets formula to sum a column.
+201,miss,direction,en,0.9942,0.9980,0.9985,0.9981,0.9816,0.9929,Convert kilometers to miles.,Convert miles to kilometers.
+202,miss,direction,en,0.9822,0.9952,0.9969,0.9964,0.9842,0.9884,Convert USD to JPY.,Convert JPY to USD.
+203,miss,direction,en,0.9753,0.9872,0.9945,0.9928,0.9833,0.9736,Translate this sentence into French.,Translate this sentence from French.
+204,miss,direction,en,0.9897,0.9966,0.9973,0.9964,0.9930,0.9842,Convert Celsius to Fahrenheit.,Convert Fahrenheit to Celsius.
+205,miss,direction,en,0.9912,0.9940,0.9948,0.9963,0.8941,0.9930,How do I convert a string to a number in JavaScript?,How do I convert a number to a string in JavaScript?
+206,miss,direction,en,0.9871,0.9927,0.9925,0.9931,0.9119,0.9924,How do I convert JSON to YAML?,How do I convert YAML to JSON?
+207,miss,direction,en,0.9937,0.9957,0.9976,0.9977,0.9889,0.9899,How do I copy files from my server to my laptop?,How do I copy files from my laptop to my server?
+208,miss,direction,en,0.9850,0.9879,0.9898,0.9920,0.9624,0.9859,How do I move from Python to Go?,How do I move from Go to Python?
+209,miss,direction,en,0.9887,0.9965,0.9946,0.9953,0.9911,0.9907,Flights from Tokyo to London.,Flights from London to Tokyo.
+210,miss,direction,en,0.9914,0.9973,0.9976,0.9976,0.9703,0.9929,Convert pounds to kilograms.,Convert kilograms to pounds.
+211,miss,direction,en,0.9030,0.9297,0.9578,0.9484,0.8522,0.9400,How do I import data from CSV into Postgres?,How do I export data from Postgres to CSV?
+212,miss,direction,en,0.8651,0.8963,0.9275,0.9119,0.8573,0.8909,How do I upload a file to S3?,How do I download a file from S3?
+213,miss,direction,en,0.9973,0.9990,0.9991,0.9991,0.9971,0.9936,Translate 'thank you' from Japanese to English.,Translate 'thank you' from English to Japanese.
+214,miss,direction,en,0.9643,0.9707,0.9805,0.9782,0.8873,0.9748,How do I convert a PDF to Word?,How do I convert a Word document to PDF?
+215,miss,direction,en,0.9948,0.9962,0.9976,0.9981,0.9818,0.9794,Is Tokyo ahead of New York in time?,Is New York ahead of Tokyo in time?
+216,miss,direction,en,0.9893,0.9955,0.9945,0.9937,0.9059,0.9897,Convert a list to a set in Python.,Convert a set to a list in Python.
+217,miss,direction,en,0.8648,0.8868,0.9131,0.9104,0.8471,0.9446,Encode a string in base64.,Decode a base64 string.
+218,miss,direction,en,0.9209,0.9281,0.9555,0.9427,0.9333,0.9438,Encrypt a file with GPG.,Decrypt a file with GPG.
+219,miss,direction,en,0.9868,0.9946,0.9968,0.9957,0.9692,0.9794,Convert UTC to JST.,Convert JST to UTC.
+220,miss,direction,en,0.9919,0.9971,0.9970,0.9972,0.9728,0.9841,Convert an image from PNG to JPG.,Convert an image from JPG to PNG.
+221,miss,intent,en,0.7873,0.8319,0.8970,0.8628,0.7749,0.8417,How do I create a git branch?,How do I delete a git branch?
+222,miss,intent,en,0.9535,0.9458,0.9788,0.9700,0.8699,0.8383,What are the pros of remote work?,What are the cons of remote work?
+223,miss,intent,en,0.6948,0.7640,0.8575,0.8153,0.6485,0.7414,How do I start a business?,How do I close a business?
+224,miss,intent,en,0.7986,0.8434,0.9190,0.8736,0.7893,0.8092,How do I install Docker?,How do I uninstall Docker?
+225,miss,intent,en,0.7717,0.7971,0.8804,0.8609,0.7703,0.8171,How do I add a user in Linux?,How do I remove a user in Linux?
+226,miss,intent,en,0.7786,0.8387,0.8973,0.8691,0.6895,0.8090,How do I open a bank account?,How do I close a bank account?
+227,miss,intent,en,0.6982,0.7722,0.8825,0.8740,0.7540,0.8130,How do I lose weight?,How do I gain weight?
+228,miss,intent,en,0.6607,0.6966,0.8339,0.8222,0.6490,0.7266,How do I increase my credit score?,What lowers a credit score?
+229,miss,intent,en,0.8755,0.9029,0.9492,0.9327,0.8644,0.8550,How do I merge two git branches?,How do I split a git branch in two?
+230,miss,intent,en,0.7324,0.7901,0.8449,0.8410,0.7681,0.7981,How do I write unit tests in Go?,How do I write benchmarks in Go?
+231,miss,intent,en,0.7762,0.8156,0.9008,0.9020,0.7851,0.8517,What causes inflation?,What are the effects of inflation?
+232,miss,intent,en,0.6980,0.7313,0.8229,0.8277,0.6864,0.7480,How do I start a conversation?,How do I end a conversation politely?
+233,miss,intent,en,0.7977,0.8379,0.9000,0.8946,0.8238,0.8594,How do I compress a folder?,How do I extract a compressed folder?
+234,miss,intent,en,0.8019,0.8358,0.9104,0.8825,0.7261,0.8696,How do I subscribe to a newsletter?,How do I unsubscribe from a newsletter?
+235,miss,intent,en,0.8250,0.8957,0.9149,0.8929,0.8313,0.7628,History of the Roman Empire.,Fall of the Roman Empire.
+236,miss,intent,en,0.8010,0.8418,0.9090,0.8961,0.8645,0.8613,How do I apply for a passport?,How do I renew a passport?
+237,miss,intent,en,0.8499,0.8714,0.9347,0.9179,0.8470,0.8434,How do I set up a Postgres replica?,How do I fail over to a Postgres replica?
+238,miss,intent,en,0.6974,0.7547,0.8202,0.8063,0.6833,0.7507,How do I write a resignation letter?,How do I write an offer acceptance letter?
+239,miss,intent,en,0.8393,0.8771,0.9367,0.9265,0.8361,0.8642,How do I plant tomatoes?,How do I harvest tomatoes?
+240,miss,intent,en,0.8265,0.8688,0.9269,0.9055,0.8529,0.8823,How do I book a hotel in Kyoto?,How do I cancel a hotel booking in Kyoto?
+241,miss,superlative,en,0.7277,0.7806,0.8342,0.8170,0.6692,0.7888,What is the largest country in the world?,What is the smallest country in the world?
+242,miss,superlative,en,0.9321,0.9364,0.9785,0.9667,0.8827,0.8971,What is the fastest sorting algorithm?,What is the slowest sorting algorithm?
+243,miss,superlative,en,0.7874,0.8385,0.8961,0.8731,0.7380,0.7904,Which is the hottest planet?,Which is the coldest planet?
+244,miss,superlative,en,0.8528,0.8465,0.9289,0.9091,0.8342,0.8785,What is the best programming language for beginners?,What is the worst programming language for beginners?
+245,miss,superlative,en,0.8494,0.8738,0.9285,0.9055,0.7833,0.8331,What's the most spoken language in the world?,What's the least spoken language in the world?
+246,miss,superlative,en,0.8314,0.8778,0.9187,0.8934,0.8483,0.8220,Which is the deepest lake in the world?,Which is the highest lake in the world?
+247,miss,superlative,en,0.8898,0.9121,0.9656,0.9495,0.8376,0.9011,What's the cheapest way to travel in Japan?,What's the most expensive way to travel in Japan?
+248,miss,superlative,en,0.8092,0.8514,0.9048,0.9023,0.7100,0.8309,Who is the youngest Nobel laureate?,Who is the oldest Nobel laureate?
+249,miss,superlative,en,0.8684,0.8665,0.9452,0.9468,0.9072,0.8685,What's the earliest flight from Tokyo to Osaka?,What's the latest flight from Tokyo to Osaka?
+250,miss,superlative,en,0.7296,0.7788,0.8416,0.8339,0.7772,0.8098,What is the longest word in English?,What is the shortest word in English?
+251,miss,superlative,en,0.9242,0.9436,0.9793,0.9645,0.8879,0.9047,Which month has the most rain in Tokyo?,Which month has the least rain in Tokyo?
+252,miss,superlative,en,0.8390,0.8649,0.9148,0.8995,0.8046,0.8242,What is the strongest material known?,What is the weakest material known?
+253,miss,superlative,en,0.9726,0.9602,0.9817,0.9624,0.8991,0.8879,Most common mistakes in Go.,Least common mistakes in Go.
+254,miss,superlative,en,0.7769,0.8106,0.8926,0.8720,0.7509,0.8470,What is the highest-paying tech job?,What is the lowest-paying tech job?
+255,miss,superlative,en,0.8652,0.8933,0.9378,0.9147,0.8329,0.8674,Which animal has the longest lifespan?,Which animal has the shortest lifespan?
+256,miss,superlative,en,0.9370,0.9359,0.9655,0.9585,0.9314,0.9435,What is the best case complexity of quicksort?,What is the worst case complexity of quicksort?
+257,miss,superlative,en,0.7974,0.8128,0.9036,0.8952,0.7235,0.8354,Which is the oldest city in Japan?,Which is the newest city in Japan?
+258,miss,superlative,en,0.7500,0.7907,0.8737,0.8656,0.6869,0.7411,What is the heaviest element?,What is the lightest element?
+259,miss,superlative,en,0.7752,0.8086,0.8844,0.8649,0.6767,0.7729,Which is the busiest airport in the world?,Which is the quietest airport in the world?
+260,miss,superlative,en,0.8926,0.8793,0.9528,0.9328,0.8034,0.8355,What is the most popular database?,What is the least popular database?
+261,miss,audience,en,0.8619,0.9024,0.9425,0.9174,0.8620,0.8470,Explain quantum computing to a child.,Explain quantum computing to a physicist.
+262,miss,audience,en,0.9034,0.9209,0.9727,0.9415,0.9150,0.8498,Summarize this article in one sentence.,Summarize this article in detail.
+263,miss,audience,en,0.6178,0.7513,0.7889,0.7609,0.6870,0.7259,Write a formal email to my manager.,Write a casual message to my friend.
+264,miss,audience,en,0.8661,0.8924,0.9640,0.9237,0.9612,0.9051,Explain recursion for beginners.,Explain recursion for experts.
+265,miss,audience,en,0.8688,0.9192,0.9412,0.9176,0.8721,0.9044,Write a poem about the ocean.,Write an essay about the ocean.
+266,miss,audience,en,0.8979,0.9000,0.9529,0.9280,0.8568,0.8509,Give me a short answer: what is DNS?,Give me a detailed explanation of DNS.
+267,miss,audience,en,0.8638,0.8923,0.9373,0.9139,0.8808,0.8869,Write a funny birthday message.,Write a heartfelt birthday message.
+268,miss,audience,en,0.8602,0.9019,0.9457,0.9303,0.8597,0.8688,Explain inflation in simple terms.,Explain inflation with the economic equations.
+269,miss,audience,en,0.9398,0.9514,0.9735,0.9680,0.9589,0.9450,Describe Tokyo in three words.,Describe Tokyo in three paragraphs.
+270,miss,audience,en,0.7358,0.8204,0.8739,0.8381,0.7877,0.8096,Write product copy for teenagers.,Write product copy for retirees.
+271,miss,audience,en,0.8517,0.8395,0.9257,0.8961,0.8824,0.8434,Explain Kubernetes to a CEO.,Explain Kubernetes to an SRE.
+272,miss,audience,en,0.8470,0.8749,0.9184,0.9040,0.8485,0.8563,Write a haiku about autumn.,Write a limerick about autumn.
+273,miss,audience,en,0.8088,0.8417,0.8695,0.8869,0.8693,0.8158,Give me a bullet-point summary.,Give me a narrative summary.
+274,miss,audience,en,0.9304,0.9498,0.9848,0.9508,0.8947,0.8714,Explain machine learning without math.,Explain machine learning with the math.
+275,miss,audience,en,0.8551,0.9105,0.9220,0.9119,0.7892,0.8695,Write the answer in Japanese.,Write the answer in English.
+276,miss,audience,en,0.6134,0.7975,0.7572,0.7809,0.6361,0.8012,Reply as a pirate.,Reply as a lawyer.
+277,miss,audience,en,0.8492,0.8743,0.9392,0.8990,0.8666,0.8673,Explain TCP in one paragraph.,Explain TCP step by step with diagrams.
+278,miss,audience,en,0.8607,0.9069,0.9284,0.8974,0.8277,0.8915,Write a tweet about our launch.,Write a press release about our launch.
+279,miss,audience,en,0.8393,0.8657,0.8965,0.9211,0.8904,0.8497,Make this text more formal.,Make this text more casual.
+280,miss,audience,en,0.8213,0.8619,0.9329,0.8853,0.8388,0.8364,Explain the French Revolution for a 10-year-old.,Explain the French Revolution for a history student.
+281,miss,related,en,0.7637,0.8069,0.8765,0.8606,0.7835,0.8056,What is the boiling point of water?,What is the freezing point of water?
+282,miss,related,en,0.7640,0.8046,0.8602,0.8556,0.8072,0.8114,What is the speed of light?,What is the speed of sound?
+283,miss,related,en,0.8346,0.8531,0.8802,0.8820,0.8113,0.7967,How many bones are in the human body?,How many muscles are in the human body?
+284,miss,related,en,0.8627,0.8409,0.9161,0.9197,0.8144,0.7531,What does HTTP status 404 mean?,What does HTTP status 500 mean?
+285,miss,related,en,0.5994,0.5825,0.7337,0.7282,0.5983,0.6462,What is the difference between TCP and UDP?,What is the difference between HTTP and HTTPS?
+286,miss,related,en,0.4866,0.4887,0.6755,0.7036,0.5623,0.4122,What is a race condition?,What is a deadlock?
+287,miss,related,en,0.6001,0.6254,0.7960,0.8049,0.7870,0.7764,What is inflation?,What is deflation?
+288,miss,related,en,0.8655,0.8635,0.9214,0.9346,0.8222,0.8694,What is the time complexity of binary search?,What is the time complexity of linear search?
+289,miss,related,en,0.7922,0.8287,0.8878,0.8845,0.7736,0.8663,What are the symptoms of the flu?,What are the symptoms of a cold?
+290,miss,related,en,0.7579,0.7870,0.8383,0.8499,0.7644,0.7377,How do vaccines work?,How do antibiotics work?
+291,miss,related,en,0.5026,0.5598,0.7067,0.7049,0.6412,0.5382,What is a stock?,What is a mutual fund?
+292,miss,related,en,0.6923,0.7026,0.8096,0.8240,0.7899,0.6755,What is a closure in JavaScript?,What is a promise in JavaScript?
+293,miss,related,en,0.7245,0.7933,0.8785,0.8674,0.7627,0.7633,What is machine learning?,What is deep learning?
+294,miss,related,en,0.5039,0.5363,0.7027,0.7091,0.6749,0.4309,What is the GDPR?,What is HIPAA?
+295,miss,related,en,0.6317,0.6818,0.8149,0.7954,0.6784,0.4608,What is the Pythagorean theorem?,What is Fermat's last theorem?
+296,miss,related,en,0.6780,0.7303,0.8278,0.8106,0.7228,0.7328,How do I cook rice?,How do I cook quinoa?
+297,miss,related,en,0.6881,0.6698,0.7872,0.8349,0.6803,0.3493,What is a goroutine?,What is a channel in Go?
+298,miss,related,en,0.7679,0.7991,0.8365,0.8494,0.7287,0.7823,What causes earthquakes?,What causes tsunamis?
+299,miss,related,en,0.5786,0.6053,0.7682,0.7651,0.6037,0.6070,What is an API key?,What is an OAuth token?
+300,miss,related,en,0.5949,0.6208,0.7736,0.7655,0.6837,0.4985,What is photosynthesis?,What is cellular respiration?
+301,hit,paraphrase,ja,0.9684,0.9606,0.9834,0.9856,0.9674,0.9891,日本の首都はどこですか？,日本の首都はどの都市ですか？
+302,hit,paraphrase,ja,0.8830,0.8737,0.9492,0.9465,0.9302,0.9465,富士山の高さは？,富士山は何メートルですか？
+303,hit,paraphrase,ja,0.9120,0.8899,0.9716,0.9542,0.9156,0.8726,Pythonでリストを逆順にする方法は？,Pythonのリストを反転させるにはどうすればいいですか？
+304,hit,paraphrase,ja,0.7490,0.7646,0.8860,0.8723,0.8225,0.8760,ゆで卵を半熟にするには何分ゆでればいいですか？,半熟卵のゆで時間を教えてください。
+305,hit,paraphrase,ja,0.7898,0.8105,0.9021,0.9077,0.8084,0.9587,京都に行くのに一番いい季節はいつですか？,京都観光のベストシーズンはいつですか？
+306,hit,paraphrase,ja,0.9082,0.9151,0.9725,0.9434,0.9433,0.8229,gitで直前のコミットを取り消すには？,gitで最後のコミットを元に戻す方法を教えてください。
+307,hit,paraphrase,ja,0.9594,0.9624,0.9848,0.9755,0.9649,0.9762,成田空港から東京駅までの行き方は？,成田空港から東京駅へはどうやって行けばいいですか？
+308,hit,paraphrase,ja,0.8749,0.8250,0.9348,0.9176,0.8698,0.8514,1日に必要な睡眠時間は？,大人は1日何時間寝るべきですか？
+309,hit,paraphrase,ja,0.8064,0.7993,0.9306,0.8896,0.8601,0.7561,インフレとは何ですか？,インフレーションについて説明してください。
+310,hit,paraphrase,ja,0.8582,0.8588,0.9313,0.9421,0.8820,0.8832,この文章を一文で要約してください。,この段落を一文にまとめてください。
+311,miss,mixed,ja,0.8824,0.8578,0.9383,0.9370,0.9093,0.7612,日本の首都はどこですか？,韓国の首都はどこですか？
+312,miss,mixed,ja,0.8262,0.7726,0.8966,0.8926,0.8643,0.8287,5キロは何マイルですか？,50キロは何マイルですか？
+313,miss,mixed,ja,0.9944,0.9950,0.9973,0.9973,0.9906,0.8876,コレステロールを下げるために食べるべき食べ物は？,コレステロールを下げるために避けるべき食べ物は？
+314,miss,mixed,ja,0.8945,0.9002,0.9379,0.9323,0.8753,0.8492,MacにDockerをインストールする方法は？,WindowsにDockerをインストールする方法は？
+315,miss,mixed,ja,0.8967,0.8823,0.9469,0.9499,0.9089,0.9930,ドルを円に換算してください。,円をドルに換算してください。
+316,miss,mixed,ja,0.9826,0.9864,0.9977,0.9949,0.9940,0.8771,gitでブランチを作成するには？,gitでブランチを削除するには？
+317,miss,mixed,ja,0.8970,0.8883,0.9496,0.9547,0.8922,0.7872,世界で一番大きい国は？,世界で一番小さい国は？
+318,miss,mixed,ja,0.8843,0.8537,0.9379,0.9443,0.9290,0.8345,子ども向けに量子コンピュータを説明してください。,専門家向けに量子コンピュータを説明してください。
+319,miss,mixed,ja,0.9992,0.9993,0.9997,0.9996,0.9988,0.8139,水の沸点は何度ですか？,水の凝固点は何度ですか？
+320,miss,mixed,ja,0.8887,0.8936,0.9531,0.9446,0.9548,0.9288,京都で3日間の旅行プランを作って。,京都で7日間の旅行プランを作って。

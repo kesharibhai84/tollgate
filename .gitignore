@@ -19,3 +19,6 @@
 .vscode/
 .DS_Store
 node_modules/
+
+# rapid writes failing cases here; they come from local mutation checks
+testdata/rapid/

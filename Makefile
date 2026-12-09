@@ -1,4 +1,4 @@
-.PHONY: test vet lint check up down ps cluster
+.PHONY: test vet lint check up down ps cluster eval-cache
 
 # Store integration tests run against the local Postgres (make up first).
 TOLLGATE_TEST_DATABASE_URL ?= postgres://tollgate:tollgate-dev-only@127.0.0.1:5432/tollgate?sslmode=disable
@@ -29,3 +29,6 @@ down:
 
 ps:
 	docker compose ps
+
+eval-cache:      ## semantic cache threshold eval (needs Ollama: nomic-embed-text, mxbai-embed-large, bge-m3)
+	go run ./eval/semantic-cache

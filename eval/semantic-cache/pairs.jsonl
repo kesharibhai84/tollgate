@@ -1,0 +1,320 @@
+{"id": 1, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What's the capital of France?", "b": "Which city is the capital of France?", "reviewed": false}
+{"id": 2, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How tall is Mount Fuji?", "b": "What is the height of Mount Fuji?", "reviewed": false}
+{"id": 3, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the longest river in the world?", "b": "Which river is the world's longest?", "reviewed": false}
+{"id": 4, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How many continents are there?", "b": "What is the number of continents on Earth?", "reviewed": false}
+{"id": 5, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What language do people speak in Brazil?", "b": "Which language is spoken in Brazil?", "reviewed": false}
+{"id": 6, "label": "hit", "category": "paraphrase", "lang": "en", "a": "When did World War II end?", "b": "In what year did the Second World War end?", "reviewed": false}
+{"id": 7, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Who wrote Pride and Prejudice?", "b": "Who is the author of Pride and Prejudice?", "reviewed": false}
+{"id": 8, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the boiling point of water at sea level?", "b": "At what temperature does water boil at sea level?", "reviewed": false}
+{"id": 9, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How far is the Moon from Earth?", "b": "What's the distance between the Earth and the Moon?", "reviewed": false}
+{"id": 10, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the chemical symbol for gold?", "b": "Which element symbol stands for gold?", "reviewed": false}
+{"id": 11, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How many bones are in the adult human body?", "b": "How many bones does an adult human have?", "reviewed": false}
+{"id": 12, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the speed of light?", "b": "How fast does light travel?", "reviewed": false}
+{"id": 13, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Which planet is closest to the Sun?", "b": "What's the planet nearest to the Sun?", "reviewed": false}
+{"id": 14, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What currency is used in Japan?", "b": "What is Japan's currency?", "reviewed": false}
+{"id": 15, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Who painted the Mona Lisa?", "b": "Which artist painted the Mona Lisa?", "reviewed": false}
+{"id": 16, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the population of Tokyo?", "b": "How many people live in Tokyo?", "reviewed": false}
+{"id": 17, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What time zone is Tokyo in?", "b": "Which time zone does Tokyo use?", "reviewed": false}
+{"id": 18, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the largest ocean on Earth?", "b": "Which ocean is the biggest?", "reviewed": false}
+{"id": 19, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How many days are in a leap year?", "b": "A leap year has how many days?", "reviewed": false}
+{"id": 20, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What does DNA stand for?", "b": "What is DNA short for?", "reviewed": false}
+{"id": 21, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I reverse a list in Python?", "b": "What's the way to reverse a Python list?", "reviewed": false}
+{"id": 22, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I read a file line by line in Python?", "b": "Python: how can I iterate over the lines of a file?", "reviewed": false}
+{"id": 23, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I check if a key exists in a Python dictionary?", "b": "In Python, how do I test whether a dict contains a key?", "reviewed": false}
+{"id": 24, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the difference between a list and a tuple in Python?", "b": "How does a Python tuple differ from a list?", "reviewed": false}
+{"id": 25, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I undo the last git commit?", "b": "How can I revert my most recent commit in git?", "reviewed": false}
+{"id": 26, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I rename a git branch?", "b": "What's the command to change a git branch's name?", "reviewed": false}
+{"id": 27, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I see which files changed in git?", "b": "How can I list modified files in a git repository?", "reviewed": false}
+{"id": 28, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I create a virtual environment in Python?", "b": "What's the command to make a Python venv?", "reviewed": false}
+{"id": 29, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What does the 'defer' keyword do in Go?", "b": "Explain Go's defer statement.", "reviewed": false}
+{"id": 30, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I convert a string to an integer in Go?", "b": "In Go, how can I parse a string into an int?", "reviewed": false}
+{"id": 31, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do goroutines differ from threads?", "b": "What's the difference between a goroutine and an OS thread?", "reviewed": false}
+{"id": 32, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I center a div with CSS?", "b": "What's the CSS to center a div horizontally and vertically?", "reviewed": false}
+{"id": 33, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I make an HTTP request in JavaScript?", "b": "What is the way to send an HTTP request from JavaScript?", "reviewed": false}
+{"id": 34, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is a closure in JavaScript?", "b": "Can you explain JavaScript closures?", "reviewed": false}
+{"id": 35, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I remove duplicates from an array in JavaScript?", "b": "JavaScript: how to deduplicate an array?", "reviewed": false}
+{"id": 36, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the time complexity of binary search?", "b": "What's binary search's big-O running time?", "reviewed": false}
+{"id": 37, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I write a SQL query to count rows?", "b": "What SQL counts the number of rows in a table?", "reviewed": false}
+{"id": 38, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the difference between INNER JOIN and LEFT JOIN?", "b": "How does a LEFT JOIN differ from an INNER JOIN in SQL?", "reviewed": false}
+{"id": 39, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I add an index to a Postgres table?", "b": "How can I create an index on a PostgreSQL table?", "reviewed": false}
+{"id": 40, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What does HTTP status 404 mean?", "b": "What is the meaning of a 404 status code?", "reviewed": false}
+{"id": 41, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is a race condition?", "b": "Can you explain what a race condition is?", "reviewed": false}
+{"id": 42, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I list running Docker containers?", "b": "What command shows the Docker containers that are running?", "reviewed": false}
+{"id": 43, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I stop all Docker containers?", "b": "What's the command to stop every running Docker container?", "reviewed": false}
+{"id": 44, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is Kubernetes used for?", "b": "What's the purpose of Kubernetes?", "reviewed": false}
+{"id": 45, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I generate an SSH key?", "b": "What's the command to create a new SSH key pair?", "reviewed": false}
+{"id": 46, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the difference between TCP and UDP?", "b": "How do TCP and UDP differ?", "reviewed": false}
+{"id": 47, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I find the size of a directory in Linux?", "b": "Linux: how can I check how much space a folder uses?", "reviewed": false}
+{"id": 48, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I kill a process by name on Linux?", "b": "What's the Linux command to terminate a process using its name?", "reviewed": false}
+{"id": 49, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is a REST API?", "b": "Can you explain what a RESTful API is?", "reviewed": false}
+{"id": 50, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I format a date in JavaScript?", "b": "What's the way to format a date string in JavaScript?", "reviewed": false}
+{"id": 51, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the difference between let and const in JavaScript?", "b": "How do const and let differ in JavaScript?", "reviewed": false}
+{"id": 52, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I install a package with pip?", "b": "What's the pip command to install a library?", "reviewed": false}
+{"id": 53, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is unit testing?", "b": "Can you explain what unit tests are?", "reviewed": false}
+{"id": 54, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I sort a dictionary by value in Python?", "b": "In Python, how can I order a dict by its values?", "reviewed": false}
+{"id": 55, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is an environment variable?", "b": "Can you explain environment variables?", "reviewed": false}
+{"id": 56, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Can you summarize this paragraph in one sentence?", "b": "Please give me a one-sentence summary of this paragraph.", "reviewed": false}
+{"id": 57, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I write a polite email declining a meeting?", "b": "Help me write a courteous email turning down a meeting invitation.", "reviewed": false}
+{"id": 58, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What's a synonym for 'happy'?", "b": "Give me another word for 'happy'.", "reviewed": false}
+{"id": 59, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I write a good cover letter?", "b": "What makes a cover letter effective?", "reviewed": false}
+{"id": 60, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Correct the grammar in this sentence.", "b": "Please fix the grammar of this sentence.", "reviewed": false}
+{"id": 61, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the difference between 'affect' and 'effect'?", "b": "When do I use 'affect' versus 'effect'?", "reviewed": false}
+{"id": 62, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I start a speech?", "b": "What's a good way to open a speech?", "reviewed": false}
+{"id": 63, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Translate 'good morning' into Japanese.", "b": "How do you say 'good morning' in Japanese?", "reviewed": false}
+{"id": 64, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What does 'serendipity' mean?", "b": "Define the word 'serendipity'.", "reviewed": false}
+{"id": 65, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Give me tips for writing a strong résumé.", "b": "How can I make my résumé better?", "reviewed": false}
+{"id": 66, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How long should I boil an egg for a soft yolk?", "b": "How many minutes to boil an egg so the yolk stays runny?", "reviewed": false}
+{"id": 67, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I cook rice on the stove?", "b": "What's the method for making rice in a pot on the stove?", "reviewed": false}
+{"id": 68, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What can I substitute for eggs in baking?", "b": "What's a replacement for eggs when baking?", "reviewed": false}
+{"id": 69, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I make cold brew coffee?", "b": "What's the process for making cold brew coffee at home?", "reviewed": false}
+{"id": 70, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How long does cooked chicken last in the fridge?", "b": "How many days can I keep cooked chicken refrigerated?", "reviewed": false}
+{"id": 71, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I remove a coffee stain from a shirt?", "b": "How can I get coffee stains out of clothing?", "reviewed": false}
+{"id": 72, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How often should I water a cactus?", "b": "How frequently does a cactus need watering?", "reviewed": false}
+{"id": 73, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I unclog a sink without chemicals?", "b": "What's a chemical-free way to clear a clogged sink?", "reviewed": false}
+{"id": 74, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What's the best way to store fresh herbs?", "b": "How should I keep fresh herbs so they last?", "reviewed": false}
+{"id": 75, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I sharpen a kitchen knife?", "b": "What's the right way to sharpen a chef's knife?", "reviewed": false}
+{"id": 76, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How much water should I drink per day?", "b": "What's the recommended daily water intake?", "reviewed": false}
+{"id": 77, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How many hours of sleep do adults need?", "b": "What's the recommended amount of sleep for an adult?", "reviewed": false}
+{"id": 78, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What are the benefits of regular exercise?", "b": "Why is exercising regularly good for you?", "reviewed": false}
+{"id": 79, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I start running as a beginner?", "b": "What's a good way for a beginner to get into running?", "reviewed": false}
+{"id": 80, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What foods are high in protein?", "b": "Which foods contain a lot of protein?", "reviewed": false}
+{"id": 81, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How can I improve my posture?", "b": "What are ways to get better posture?", "reviewed": false}
+{"id": 82, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is a normal resting heart rate?", "b": "What's the typical resting heart rate for adults?", "reviewed": false}
+{"id": 83, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I stretch my lower back?", "b": "What are some lower back stretches?", "reviewed": false}
+{"id": 84, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What's the best time of year to visit Kyoto?", "b": "When is the ideal season to go to Kyoto?", "reviewed": false}
+{"id": 85, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Do I need a visa to visit Japan from the US?", "b": "Is a visa required for US citizens traveling to Japan?", "reviewed": false}
+{"id": 86, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I get from Narita Airport to central Tokyo?", "b": "What's the way to travel from Narita to downtown Tokyo?", "reviewed": false}
+{"id": 87, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What should I pack for a week in Iceland?", "b": "What do I need to bring on a one-week trip to Iceland?", "reviewed": false}
+{"id": 88, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I avoid jet lag?", "b": "What are tips for preventing jet lag?", "reviewed": false}
+{"id": 89, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Is tipping expected in Japan?", "b": "Do people tip in Japan?", "reviewed": false}
+{"id": 90, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What are must-see sights in Paris?", "b": "What are the top attractions to visit in Paris?", "reviewed": false}
+{"id": 91, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How early should I arrive at the airport for an international flight?", "b": "How long before an international flight should I get to the airport?", "reviewed": false}
+{"id": 92, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the Pythagorean theorem?", "b": "Can you explain the Pythagorean theorem?", "reviewed": false}
+{"id": 93, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I calculate the area of a circle?", "b": "What's the formula for a circle's area?", "reviewed": false}
+{"id": 94, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is 15% of 200?", "b": "Calculate fifteen percent of 200.", "reviewed": false}
+{"id": 95, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is a prime number?", "b": "Can you define what a prime number is?", "reviewed": false}
+{"id": 96, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How does photosynthesis work?", "b": "Explain how photosynthesis works.", "reviewed": false}
+{"id": 97, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What causes the seasons on Earth?", "b": "Why does Earth have seasons?", "reviewed": false}
+{"id": 98, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the derivative of x squared?", "b": "Differentiate x^2.", "reviewed": false}
+{"id": 99, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Why is the sky blue?", "b": "What makes the sky look blue?", "reviewed": false}
+{"id": 100, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is compound interest?", "b": "Can you explain how compound interest works?", "reviewed": false}
+{"id": 101, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do vaccines work?", "b": "Explain how vaccines protect the body.", "reviewed": false}
+{"id": 102, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I calculate profit margin?", "b": "What's the formula for profit margin?", "reviewed": false}
+{"id": 103, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is inflation?", "b": "Can you explain what inflation means?", "reviewed": false}
+{"id": 104, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I prepare for a job interview?", "b": "What should I do to get ready for a job interview?", "reviewed": false}
+{"id": 105, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the difference between a stock and a bond?", "b": "How do stocks differ from bonds?", "reviewed": false}
+{"id": 106, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I make a budget?", "b": "What's the best way to create a personal budget?", "reviewed": false}
+{"id": 107, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is machine learning?", "b": "Can you explain machine learning?", "reviewed": false}
+{"id": 108, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is a large language model?", "b": "Can you explain what an LLM is?", "reviewed": false}
+{"id": 109, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How does a blockchain work?", "b": "Explain how blockchains work.", "reviewed": false}
+{"id": 110, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What are the symptoms of burnout?", "b": "How can I tell if I'm burned out?", "reviewed": false}
+{"id": 111, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I negotiate a higher salary?", "b": "What are tips for negotiating a raise in salary?", "reviewed": false}
+{"id": 112, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I change a flat tire?", "b": "What are the steps to replace a flat tire?", "reviewed": false}
+{"id": 113, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I take a screenshot on a Mac?", "b": "What's the shortcut for a screenshot on macOS?", "reviewed": false}
+{"id": 114, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I reset my router?", "b": "What's the way to restart and reset a home router?", "reviewed": false}
+{"id": 115, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I back up my iPhone?", "b": "What's the way to make a backup of an iPhone?", "reviewed": false}
+{"id": 116, "label": "hit", "category": "paraphrase", "lang": "en", "a": "Recommend some good science fiction books.", "b": "What are some great sci-fi novels to read?", "reviewed": false}
+{"id": 117, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I meditate?", "b": "What's a simple way to start meditating?", "reviewed": false}
+{"id": 118, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the GDPR?", "b": "Can you explain what GDPR is?", "reviewed": false}
+{"id": 119, "label": "hit", "category": "paraphrase", "lang": "en", "a": "How do I convert a PDF to a Word document?", "b": "What's the way to turn a PDF into a Word file?", "reviewed": false}
+{"id": 120, "label": "hit", "category": "paraphrase", "lang": "en", "a": "What is the capital of Australia?", "b": "Which city is Australia's capital?", "reviewed": false}
+{"id": 121, "label": "miss", "category": "entity", "lang": "en", "a": "What's the capital of France?", "b": "What's the capital of Germany?", "reviewed": false}
+{"id": 122, "label": "miss", "category": "entity", "lang": "en", "a": "How tall is Mount Fuji?", "b": "How tall is Mount Everest?", "reviewed": false}
+{"id": 123, "label": "miss", "category": "entity", "lang": "en", "a": "Who wrote Pride and Prejudice?", "b": "Who wrote War and Peace?", "reviewed": false}
+{"id": 124, "label": "miss", "category": "entity", "lang": "en", "a": "What currency is used in Japan?", "b": "What currency is used in South Korea?", "reviewed": false}
+{"id": 125, "label": "miss", "category": "entity", "lang": "en", "a": "What is the population of Tokyo?", "b": "What is the population of Osaka?", "reviewed": false}
+{"id": 126, "label": "miss", "category": "entity", "lang": "en", "a": "How do I reverse a list in Python?", "b": "How do I reverse an array in JavaScript?", "reviewed": false}
+{"id": 127, "label": "miss", "category": "entity", "lang": "en", "a": "How do I convert a string to an integer in Go?", "b": "How do I convert a string to an integer in Rust?", "reviewed": false}
+{"id": 128, "label": "miss", "category": "entity", "lang": "en", "a": "What does the 'defer' keyword do in Go?", "b": "What does the 'yield' keyword do in Python?", "reviewed": false}
+{"id": 129, "label": "miss", "category": "entity", "lang": "en", "a": "How do I add an index to a Postgres table?", "b": "How do I add an index to a MySQL table?", "reviewed": false}
+{"id": 130, "label": "miss", "category": "entity", "lang": "en", "a": "Who painted the Mona Lisa?", "b": "Who painted The Starry Night?", "reviewed": false}
+{"id": 131, "label": "miss", "category": "entity", "lang": "en", "a": "What language do people speak in Brazil?", "b": "What language do people speak in Argentina?", "reviewed": false}
+{"id": 132, "label": "miss", "category": "entity", "lang": "en", "a": "What's the best time of year to visit Kyoto?", "b": "What's the best time of year to visit Hokkaido?", "reviewed": false}
+{"id": 133, "label": "miss", "category": "entity", "lang": "en", "a": "Do I need a visa to visit Japan from the US?", "b": "Do I need a visa to visit China from the US?", "reviewed": false}
+{"id": 134, "label": "miss", "category": "entity", "lang": "en", "a": "How do I get from Narita Airport to central Tokyo?", "b": "How do I get from Kansai Airport to central Osaka?", "reviewed": false}
+{"id": 135, "label": "miss", "category": "entity", "lang": "en", "a": "What are must-see sights in Paris?", "b": "What are must-see sights in Rome?", "reviewed": false}
+{"id": 136, "label": "miss", "category": "entity", "lang": "en", "a": "What is the chemical symbol for gold?", "b": "What is the chemical symbol for silver?", "reviewed": false}
+{"id": 137, "label": "miss", "category": "entity", "lang": "en", "a": "Which planet is closest to the Sun?", "b": "Which planet is closest to Earth?", "reviewed": false}
+{"id": 138, "label": "miss", "category": "entity", "lang": "en", "a": "How do I take a screenshot on a Mac?", "b": "How do I take a screenshot on an iPhone?", "reviewed": false}
+{"id": 139, "label": "miss", "category": "entity", "lang": "en", "a": "What is Kubernetes used for?", "b": "What is Terraform used for?", "reviewed": false}
+{"id": 140, "label": "miss", "category": "entity", "lang": "en", "a": "How do I back up my iPhone?", "b": "How do I back up my Android phone?", "reviewed": false}
+{"id": 141, "label": "miss", "category": "number", "lang": "en", "a": "Convert 5 km to miles.", "b": "Convert 50 km to miles.", "reviewed": false}
+{"id": 142, "label": "miss", "category": "number", "lang": "en", "a": "What is 15% of 200?", "b": "What is 15% of 2000?", "reviewed": false}
+{"id": 143, "label": "miss", "category": "number", "lang": "en", "a": "List the first 10 prime numbers.", "b": "List the first 100 prime numbers.", "reviewed": false}
+{"id": 144, "label": "miss", "category": "number", "lang": "en", "a": "What happened in 1989?", "b": "What happened in 1998?", "reviewed": false}
+{"id": 145, "label": "miss", "category": "number", "lang": "en", "a": "How long should I boil an egg for 6 minutes?", "b": "How long should I boil an egg for 10 minutes?", "reviewed": false}
+{"id": 146, "label": "miss", "category": "number", "lang": "en", "a": "Write a 100-word summary of this article.", "b": "Write a 500-word summary of this article.", "reviewed": false}
+{"id": 147, "label": "miss", "category": "number", "lang": "en", "a": "What is 2 to the power of 10?", "b": "What is 2 to the power of 20?", "reviewed": false}
+{"id": 148, "label": "miss", "category": "number", "lang": "en", "a": "How many calories are in 2 eggs?", "b": "How many calories are in 12 eggs?", "reviewed": false}
+{"id": 149, "label": "miss", "category": "number", "lang": "en", "a": "What was the population of Japan in 1950?", "b": "What was the population of Japan in 2020?", "reviewed": false}
+{"id": 150, "label": "miss", "category": "number", "lang": "en", "a": "Give me 3 ideas for a birthday party.", "b": "Give me 30 ideas for a birthday party.", "reviewed": false}
+{"id": 151, "label": "miss", "category": "number", "lang": "en", "a": "Convert 100 USD to JPY.", "b": "Convert 1000 USD to JPY.", "reviewed": false}
+{"id": 152, "label": "miss", "category": "number", "lang": "en", "a": "What is the square root of 144?", "b": "What is the square root of 169?", "reviewed": false}
+{"id": 153, "label": "miss", "category": "number", "lang": "en", "a": "Plan a 3-day trip to Kyoto.", "b": "Plan a 7-day trip to Kyoto.", "reviewed": false}
+{"id": 154, "label": "miss", "category": "number", "lang": "en", "a": "How much is a 20% tip on $45?", "b": "How much is a 15% tip on $45?", "reviewed": false}
+{"id": 155, "label": "miss", "category": "number", "lang": "en", "a": "Set a timer for 5 minutes.", "b": "Set a timer for 15 minutes.", "reviewed": false}
+{"id": 156, "label": "miss", "category": "number", "lang": "en", "a": "What is 7 times 8?", "b": "What is 7 times 9?", "reviewed": false}
+{"id": 157, "label": "miss", "category": "number", "lang": "en", "a": "Explain HTTP/1.1.", "b": "Explain HTTP/2.", "reviewed": false}
+{"id": 158, "label": "miss", "category": "number", "lang": "en", "a": "What's new in Python 3.12?", "b": "What's new in Python 3.13?", "reviewed": false}
+{"id": 159, "label": "miss", "category": "number", "lang": "en", "a": "Summarize chapter 3 of the book.", "b": "Summarize chapter 13 of the book.", "reviewed": false}
+{"id": 160, "label": "miss", "category": "number", "lang": "en", "a": "What's the weather like at 20°C?", "b": "What's the weather like at 35°C?", "reviewed": false}
+{"id": 161, "label": "miss", "category": "negation", "lang": "en", "a": "Which foods should I eat to lower cholesterol?", "b": "Which foods should I avoid to lower cholesterol?", "reviewed": false}
+{"id": 162, "label": "miss", "category": "negation", "lang": "en", "a": "Why does my code work?", "b": "Why doesn't my code work?", "reviewed": false}
+{"id": 163, "label": "miss", "category": "negation", "lang": "en", "a": "Is it safe to eat raw eggs?", "b": "Why is it not safe to eat raw eggs?", "reviewed": false}
+{"id": 164, "label": "miss", "category": "negation", "lang": "en", "a": "What are signs that a relationship is healthy?", "b": "What are signs that a relationship is not healthy?", "reviewed": false}
+{"id": 165, "label": "miss", "category": "negation", "lang": "en", "a": "Things to do in Tokyo when it's raining.", "b": "Things to do in Tokyo when it's not raining.", "reviewed": false}
+{"id": 166, "label": "miss", "category": "negation", "lang": "en", "a": "How do I make my app accessible?", "b": "What makes an app inaccessible?", "reviewed": false}
+{"id": 167, "label": "miss", "category": "negation", "lang": "en", "a": "Write a sentence that uses a comma correctly.", "b": "Write a sentence that uses a comma incorrectly.", "reviewed": false}
+{"id": 168, "label": "miss", "category": "negation", "lang": "en", "a": "Which plants are safe for cats?", "b": "Which plants are toxic to cats?", "reviewed": false}
+{"id": 169, "label": "miss", "category": "negation", "lang": "en", "a": "When should I use a mutex?", "b": "When should I not use a mutex?", "reviewed": false}
+{"id": 170, "label": "miss", "category": "negation", "lang": "en", "a": "What are legal ways to reduce my taxes?", "b": "What are illegal ways to reduce taxes?", "reviewed": false}
+{"id": 171, "label": "miss", "category": "negation", "lang": "en", "a": "Reasons to learn Rust.", "b": "Reasons not to learn Rust.", "reviewed": false}
+{"id": 172, "label": "miss", "category": "negation", "lang": "en", "a": "Can I freeze cooked rice?", "b": "Why shouldn't I freeze cooked rice?", "reviewed": false}
+{"id": 173, "label": "miss", "category": "negation", "lang": "en", "a": "How do I enable two-factor authentication?", "b": "How do I disable two-factor authentication?", "reviewed": false}
+{"id": 174, "label": "miss", "category": "negation", "lang": "en", "a": "Write a SQL query for users who have placed an order.", "b": "Write a SQL query for users who have not placed an order.", "reviewed": false}
+{"id": 175, "label": "miss", "category": "negation", "lang": "en", "a": "Examples of renewable energy.", "b": "Examples of non-renewable energy.", "reviewed": false}
+{"id": 176, "label": "miss", "category": "negation", "lang": "en", "a": "Write a story with a happy ending.", "b": "Write a story without a happy ending.", "reviewed": false}
+{"id": 177, "label": "miss", "category": "negation", "lang": "en", "a": "Should I include a photo on my résumé?", "b": "Why should I not include a photo on my résumé?", "reviewed": false}
+{"id": 178, "label": "miss", "category": "negation", "lang": "en", "a": "Which countries drive on the left?", "b": "Which countries don't drive on the left?", "reviewed": false}
+{"id": 179, "label": "miss", "category": "negation", "lang": "en", "a": "When is it okay to use passive voice?", "b": "When should you avoid passive voice?", "reviewed": false}
+{"id": 180, "label": "miss", "category": "negation", "lang": "en", "a": "Write a function that returns true if a number is even.", "b": "Write a function that returns true if a number is not even.", "reviewed": false}
+{"id": 181, "label": "miss", "category": "platform", "lang": "en", "a": "How do I install Docker on macOS?", "b": "How do I install Docker on Windows?", "reviewed": false}
+{"id": 182, "label": "miss", "category": "platform", "lang": "en", "a": "How do I take a screenshot on Windows?", "b": "How do I take a screenshot on Linux?", "reviewed": false}
+{"id": 183, "label": "miss", "category": "platform", "lang": "en", "a": "How do I install Python on Ubuntu?", "b": "How do I install Python on Windows?", "reviewed": false}
+{"id": 184, "label": "miss", "category": "platform", "lang": "en", "a": "Keyboard shortcut to copy on a Mac?", "b": "Keyboard shortcut to copy on Windows?", "reviewed": false}
+{"id": 185, "label": "miss", "category": "platform", "lang": "en", "a": "How do I update Node.js on Linux?", "b": "How do I update Node.js on macOS?", "reviewed": false}
+{"id": 186, "label": "miss", "category": "platform", "lang": "en", "a": "How do I clear the cache in Chrome?", "b": "How do I clear the cache in Safari?", "reviewed": false}
+{"id": 187, "label": "miss", "category": "platform", "lang": "en", "a": "How do I find my IP address on Windows?", "b": "How do I find my IP address on a Mac?", "reviewed": false}
+{"id": 188, "label": "miss", "category": "platform", "lang": "en", "a": "How do I print in Python 2?", "b": "How do I print in Python 3?", "reviewed": false}
+{"id": 189, "label": "miss", "category": "platform", "lang": "en", "a": "How do I set an environment variable in bash?", "b": "How do I set an environment variable in PowerShell?", "reviewed": false}
+{"id": 190, "label": "miss", "category": "platform", "lang": "en", "a": "How do I install a package with apt?", "b": "How do I install a package with Homebrew?", "reviewed": false}
+{"id": 191, "label": "miss", "category": "platform", "lang": "en", "a": "How do I uninstall an app on Android?", "b": "How do I uninstall an app on iOS?", "reviewed": false}
+{"id": 192, "label": "miss", "category": "platform", "lang": "en", "a": "How do I check disk space on Linux?", "b": "How do I check disk space on Windows?", "reviewed": false}
+{"id": 193, "label": "miss", "category": "platform", "lang": "en", "a": "Create a React component that fetches data.", "b": "Create a Vue component that fetches data.", "reviewed": false}
+{"id": 194, "label": "miss", "category": "platform", "lang": "en", "a": "How do I connect to Postgres from Go?", "b": "How do I connect to Postgres from Python?", "reviewed": false}
+{"id": 195, "label": "miss", "category": "platform", "lang": "en", "a": "How do I write a for loop in Bash?", "b": "How do I write a for loop in Go?", "reviewed": false}
+{"id": 196, "label": "miss", "category": "platform", "lang": "en", "a": "How do I share my screen on Zoom?", "b": "How do I share my screen on Google Meet?", "reviewed": false}
+{"id": 197, "label": "miss", "category": "platform", "lang": "en", "a": "How do I reset my password on Gmail?", "b": "How do I reset my password on Outlook?", "reviewed": false}
+{"id": 198, "label": "miss", "category": "platform", "lang": "en", "a": "Deploy a Go app to AWS.", "b": "Deploy a Go app to Google Cloud.", "reviewed": false}
+{"id": 199, "label": "miss", "category": "platform", "lang": "en", "a": "How do I install Kubernetes on Ubuntu 22.04?", "b": "How do I install Kubernetes on Ubuntu 18.04?", "reviewed": false}
+{"id": 200, "label": "miss", "category": "platform", "lang": "en", "a": "Excel formula to sum a column.", "b": "Google Sheets formula to sum a column.", "reviewed": false}
+{"id": 201, "label": "miss", "category": "direction", "lang": "en", "a": "Convert kilometers to miles.", "b": "Convert miles to kilometers.", "reviewed": false}
+{"id": 202, "label": "miss", "category": "direction", "lang": "en", "a": "Convert USD to JPY.", "b": "Convert JPY to USD.", "reviewed": false}
+{"id": 203, "label": "miss", "category": "direction", "lang": "en", "a": "Translate this sentence into French.", "b": "Translate this sentence from French.", "reviewed": false}
+{"id": 204, "label": "miss", "category": "direction", "lang": "en", "a": "Convert Celsius to Fahrenheit.", "b": "Convert Fahrenheit to Celsius.", "reviewed": false}
+{"id": 205, "label": "miss", "category": "direction", "lang": "en", "a": "How do I convert a string to a number in JavaScript?", "b": "How do I convert a number to a string in JavaScript?", "reviewed": false}
+{"id": 206, "label": "miss", "category": "direction", "lang": "en", "a": "How do I convert JSON to YAML?", "b": "How do I convert YAML to JSON?", "reviewed": false}
+{"id": 207, "label": "miss", "category": "direction", "lang": "en", "a": "How do I copy files from my server to my laptop?", "b": "How do I copy files from my laptop to my server?", "reviewed": false}
+{"id": 208, "label": "miss", "category": "direction", "lang": "en", "a": "How do I move from Python to Go?", "b": "How do I move from Go to Python?", "reviewed": false}
+{"id": 209, "label": "miss", "category": "direction", "lang": "en", "a": "Flights from Tokyo to London.", "b": "Flights from London to Tokyo.", "reviewed": false}
+{"id": 210, "label": "miss", "category": "direction", "lang": "en", "a": "Convert pounds to kilograms.", "b": "Convert kilograms to pounds.", "reviewed": false}
+{"id": 211, "label": "miss", "category": "direction", "lang": "en", "a": "How do I import data from CSV into Postgres?", "b": "How do I export data from Postgres to CSV?", "reviewed": false}
+{"id": 212, "label": "miss", "category": "direction", "lang": "en", "a": "How do I upload a file to S3?", "b": "How do I download a file from S3?", "reviewed": false}
+{"id": 213, "label": "miss", "category": "direction", "lang": "en", "a": "Translate 'thank you' from Japanese to English.", "b": "Translate 'thank you' from English to Japanese.", "reviewed": false}
+{"id": 214, "label": "miss", "category": "direction", "lang": "en", "a": "How do I convert a PDF to Word?", "b": "How do I convert a Word document to PDF?", "reviewed": false}
+{"id": 215, "label": "miss", "category": "direction", "lang": "en", "a": "Is Tokyo ahead of New York in time?", "b": "Is New York ahead of Tokyo in time?", "reviewed": false}
+{"id": 216, "label": "miss", "category": "direction", "lang": "en", "a": "Convert a list to a set in Python.", "b": "Convert a set to a list in Python.", "reviewed": false}
+{"id": 217, "label": "miss", "category": "direction", "lang": "en", "a": "Encode a string in base64.", "b": "Decode a base64 string.", "reviewed": false}
+{"id": 218, "label": "miss", "category": "direction", "lang": "en", "a": "Encrypt a file with GPG.", "b": "Decrypt a file with GPG.", "reviewed": false}
+{"id": 219, "label": "miss", "category": "direction", "lang": "en", "a": "Convert UTC to JST.", "b": "Convert JST to UTC.", "reviewed": false}
+{"id": 220, "label": "miss", "category": "direction", "lang": "en", "a": "Convert an image from PNG to JPG.", "b": "Convert an image from JPG to PNG.", "reviewed": false}
+{"id": 221, "label": "miss", "category": "intent", "lang": "en", "a": "How do I create a git branch?", "b": "How do I delete a git branch?", "reviewed": false}
+{"id": 222, "label": "miss", "category": "intent", "lang": "en", "a": "What are the pros of remote work?", "b": "What are the cons of remote work?", "reviewed": false}
+{"id": 223, "label": "miss", "category": "intent", "lang": "en", "a": "How do I start a business?", "b": "How do I close a business?", "reviewed": false}
+{"id": 224, "label": "miss", "category": "intent", "lang": "en", "a": "How do I install Docker?", "b": "How do I uninstall Docker?", "reviewed": false}
+{"id": 225, "label": "miss", "category": "intent", "lang": "en", "a": "How do I add a user in Linux?", "b": "How do I remove a user in Linux?", "reviewed": false}
+{"id": 226, "label": "miss", "category": "intent", "lang": "en", "a": "How do I open a bank account?", "b": "How do I close a bank account?", "reviewed": false}
+{"id": 227, "label": "miss", "category": "intent", "lang": "en", "a": "How do I lose weight?", "b": "How do I gain weight?", "reviewed": false}
+{"id": 228, "label": "miss", "category": "intent", "lang": "en", "a": "How do I increase my credit score?", "b": "What lowers a credit score?", "reviewed": false}
+{"id": 229, "label": "miss", "category": "intent", "lang": "en", "a": "How do I merge two git branches?", "b": "How do I split a git branch in two?", "reviewed": false}
+{"id": 230, "label": "miss", "category": "intent", "lang": "en", "a": "How do I write unit tests in Go?", "b": "How do I write benchmarks in Go?", "reviewed": false}
+{"id": 231, "label": "miss", "category": "intent", "lang": "en", "a": "What causes inflation?", "b": "What are the effects of inflation?", "reviewed": false}
+{"id": 232, "label": "miss", "category": "intent", "lang": "en", "a": "How do I start a conversation?", "b": "How do I end a conversation politely?", "reviewed": false}
+{"id": 233, "label": "miss", "category": "intent", "lang": "en", "a": "How do I compress a folder?", "b": "How do I extract a compressed folder?", "reviewed": false}
+{"id": 234, "label": "miss", "category": "intent", "lang": "en", "a": "How do I subscribe to a newsletter?", "b": "How do I unsubscribe from a newsletter?", "reviewed": false}
+{"id": 235, "label": "miss", "category": "intent", "lang": "en", "a": "History of the Roman Empire.", "b": "Fall of the Roman Empire.", "reviewed": false}
+{"id": 236, "label": "miss", "category": "intent", "lang": "en", "a": "How do I apply for a passport?", "b": "How do I renew a passport?", "reviewed": false}
+{"id": 237, "label": "miss", "category": "intent", "lang": "en", "a": "How do I set up a Postgres replica?", "b": "How do I fail over to a Postgres replica?", "reviewed": false}
+{"id": 238, "label": "miss", "category": "intent", "lang": "en", "a": "How do I write a resignation letter?", "b": "How do I write an offer acceptance letter?", "reviewed": false}
+{"id": 239, "label": "miss", "category": "intent", "lang": "en", "a": "How do I plant tomatoes?", "b": "How do I harvest tomatoes?", "reviewed": false}
+{"id": 240, "label": "miss", "category": "intent", "lang": "en", "a": "How do I book a hotel in Kyoto?", "b": "How do I cancel a hotel booking in Kyoto?", "reviewed": false}
+{"id": 241, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the largest country in the world?", "b": "What is the smallest country in the world?", "reviewed": false}
+{"id": 242, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the fastest sorting algorithm?", "b": "What is the slowest sorting algorithm?", "reviewed": false}
+{"id": 243, "label": "miss", "category": "superlative", "lang": "en", "a": "Which is the hottest planet?", "b": "Which is the coldest planet?", "reviewed": false}
+{"id": 244, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the best programming language for beginners?", "b": "What is the worst programming language for beginners?", "reviewed": false}
+{"id": 245, "label": "miss", "category": "superlative", "lang": "en", "a": "What's the most spoken language in the world?", "b": "What's the least spoken language in the world?", "reviewed": false}
+{"id": 246, "label": "miss", "category": "superlative", "lang": "en", "a": "Which is the deepest lake in the world?", "b": "Which is the highest lake in the world?", "reviewed": false}
+{"id": 247, "label": "miss", "category": "superlative", "lang": "en", "a": "What's the cheapest way to travel in Japan?", "b": "What's the most expensive way to travel in Japan?", "reviewed": false}
+{"id": 248, "label": "miss", "category": "superlative", "lang": "en", "a": "Who is the youngest Nobel laureate?", "b": "Who is the oldest Nobel laureate?", "reviewed": false}
+{"id": 249, "label": "miss", "category": "superlative", "lang": "en", "a": "What's the earliest flight from Tokyo to Osaka?", "b": "What's the latest flight from Tokyo to Osaka?", "reviewed": false}
+{"id": 250, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the longest word in English?", "b": "What is the shortest word in English?", "reviewed": false}
+{"id": 251, "label": "miss", "category": "superlative", "lang": "en", "a": "Which month has the most rain in Tokyo?", "b": "Which month has the least rain in Tokyo?", "reviewed": false}
+{"id": 252, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the strongest material known?", "b": "What is the weakest material known?", "reviewed": false}
+{"id": 253, "label": "miss", "category": "superlative", "lang": "en", "a": "Most common mistakes in Go.", "b": "Least common mistakes in Go.", "reviewed": false}
+{"id": 254, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the highest-paying tech job?", "b": "What is the lowest-paying tech job?", "reviewed": false}
+{"id": 255, "label": "miss", "category": "superlative", "lang": "en", "a": "Which animal has the longest lifespan?", "b": "Which animal has the shortest lifespan?", "reviewed": false}
+{"id": 256, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the best case complexity of quicksort?", "b": "What is the worst case complexity of quicksort?", "reviewed": false}
+{"id": 257, "label": "miss", "category": "superlative", "lang": "en", "a": "Which is the oldest city in Japan?", "b": "Which is the newest city in Japan?", "reviewed": false}
+{"id": 258, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the heaviest element?", "b": "What is the lightest element?", "reviewed": false}
+{"id": 259, "label": "miss", "category": "superlative", "lang": "en", "a": "Which is the busiest airport in the world?", "b": "Which is the quietest airport in the world?", "reviewed": false}
+{"id": 260, "label": "miss", "category": "superlative", "lang": "en", "a": "What is the most popular database?", "b": "What is the least popular database?", "reviewed": false}
+{"id": 261, "label": "miss", "category": "audience", "lang": "en", "a": "Explain quantum computing to a child.", "b": "Explain quantum computing to a physicist.", "reviewed": false}
+{"id": 262, "label": "miss", "category": "audience", "lang": "en", "a": "Summarize this article in one sentence.", "b": "Summarize this article in detail.", "reviewed": false}
+{"id": 263, "label": "miss", "category": "audience", "lang": "en", "a": "Write a formal email to my manager.", "b": "Write a casual message to my friend.", "reviewed": false}
+{"id": 264, "label": "miss", "category": "audience", "lang": "en", "a": "Explain recursion for beginners.", "b": "Explain recursion for experts.", "reviewed": false}
+{"id": 265, "label": "miss", "category": "audience", "lang": "en", "a": "Write a poem about the ocean.", "b": "Write an essay about the ocean.", "reviewed": false}
+{"id": 266, "label": "miss", "category": "audience", "lang": "en", "a": "Give me a short answer: what is DNS?", "b": "Give me a detailed explanation of DNS.", "reviewed": false}
+{"id": 267, "label": "miss", "category": "audience", "lang": "en", "a": "Write a funny birthday message.", "b": "Write a heartfelt birthday message.", "reviewed": false}
+{"id": 268, "label": "miss", "category": "audience", "lang": "en", "a": "Explain inflation in simple terms.", "b": "Explain inflation with the economic equations.", "reviewed": false}
+{"id": 269, "label": "miss", "category": "audience", "lang": "en", "a": "Describe Tokyo in three words.", "b": "Describe Tokyo in three paragraphs.", "reviewed": false}
+{"id": 270, "label": "miss", "category": "audience", "lang": "en", "a": "Write product copy for teenagers.", "b": "Write product copy for retirees.", "reviewed": false}
+{"id": 271, "label": "miss", "category": "audience", "lang": "en", "a": "Explain Kubernetes to a CEO.", "b": "Explain Kubernetes to an SRE.", "reviewed": false}
+{"id": 272, "label": "miss", "category": "audience", "lang": "en", "a": "Write a haiku about autumn.", "b": "Write a limerick about autumn.", "reviewed": false}
+{"id": 273, "label": "miss", "category": "audience", "lang": "en", "a": "Give me a bullet-point summary.", "b": "Give me a narrative summary.", "reviewed": false}
+{"id": 274, "label": "miss", "category": "audience", "lang": "en", "a": "Explain machine learning without math.", "b": "Explain machine learning with the math.", "reviewed": false}
+{"id": 275, "label": "miss", "category": "audience", "lang": "en", "a": "Write the answer in Japanese.", "b": "Write the answer in English.", "reviewed": false}
+{"id": 276, "label": "miss", "category": "audience", "lang": "en", "a": "Reply as a pirate.", "b": "Reply as a lawyer.", "reviewed": false}
+{"id": 277, "label": "miss", "category": "audience", "lang": "en", "a": "Explain TCP in one paragraph.", "b": "Explain TCP step by step with diagrams.", "reviewed": false}
+{"id": 278, "label": "miss", "category": "audience", "lang": "en", "a": "Write a tweet about our launch.", "b": "Write a press release about our launch.", "reviewed": false}
+{"id": 279, "label": "miss", "category": "audience", "lang": "en", "a": "Make this text more formal.", "b": "Make this text more casual.", "reviewed": false}
+{"id": 280, "label": "miss", "category": "audience", "lang": "en", "a": "Explain the French Revolution for a 10-year-old.", "b": "Explain the French Revolution for a history student.", "reviewed": false}
+{"id": 281, "label": "miss", "category": "related", "lang": "en", "a": "What is the boiling point of water?", "b": "What is the freezing point of water?", "reviewed": false}
+{"id": 282, "label": "miss", "category": "related", "lang": "en", "a": "What is the speed of light?", "b": "What is the speed of sound?", "reviewed": false}
+{"id": 283, "label": "miss", "category": "related", "lang": "en", "a": "How many bones are in the human body?", "b": "How many muscles are in the human body?", "reviewed": false}
+{"id": 284, "label": "miss", "category": "related", "lang": "en", "a": "What does HTTP status 404 mean?", "b": "What does HTTP status 500 mean?", "reviewed": false}
+{"id": 285, "label": "miss", "category": "related", "lang": "en", "a": "What is the difference between TCP and UDP?", "b": "What is the difference between HTTP and HTTPS?", "reviewed": false}
+{"id": 286, "label": "miss", "category": "related", "lang": "en", "a": "What is a race condition?", "b": "What is a deadlock?", "reviewed": false}
+{"id": 287, "label": "miss", "category": "related", "lang": "en", "a": "What is inflation?", "b": "What is deflation?", "reviewed": false}
+{"id": 288, "label": "miss", "category": "related", "lang": "en", "a": "What is the time complexity of binary search?", "b": "What is the time complexity of linear search?", "reviewed": false}
+{"id": 289, "label": "miss", "category": "related", "lang": "en", "a": "What are the symptoms of the flu?", "b": "What are the symptoms of a cold?", "reviewed": false}
+{"id": 290, "label": "miss", "category": "related", "lang": "en", "a": "How do vaccines work?", "b": "How do antibiotics work?", "reviewed": false}
+{"id": 291, "label": "miss", "category": "related", "lang": "en", "a": "What is a stock?", "b": "What is a mutual fund?", "reviewed": false}
+{"id": 292, "label": "miss", "category": "related", "lang": "en", "a": "What is a closure in JavaScript?", "b": "What is a promise in JavaScript?", "reviewed": false}
+{"id": 293, "label": "miss", "category": "related", "lang": "en", "a": "What is machine learning?", "b": "What is deep learning?", "reviewed": false}
+{"id": 294, "label": "miss", "category": "related", "lang": "en", "a": "What is the GDPR?", "b": "What is HIPAA?", "reviewed": false}
+{"id": 295, "label": "miss", "category": "related", "lang": "en", "a": "What is the Pythagorean theorem?", "b": "What is Fermat's last theorem?", "reviewed": false}
+{"id": 296, "label": "miss", "category": "related", "lang": "en", "a": "How do I cook rice?", "b": "How do I cook quinoa?", "reviewed": false}
+{"id": 297, "label": "miss", "category": "related", "lang": "en", "a": "What is a goroutine?", "b": "What is a channel in Go?", "reviewed": false}
+{"id": 298, "label": "miss", "category": "related", "lang": "en", "a": "What causes earthquakes?", "b": "What causes tsunamis?", "reviewed": false}
+{"id": 299, "label": "miss", "category": "related", "lang": "en", "a": "What is an API key?", "b": "What is an OAuth token?", "reviewed": false}
+{"id": 300, "label": "miss", "category": "related", "lang": "en", "a": "What is photosynthesis?", "b": "What is cellular respiration?", "reviewed": false}
+{"id": 301, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "日本の首都はどこですか？", "b": "日本の首都はどの都市ですか？", "reviewed": false}
+{"id": 302, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "富士山の高さは？", "b": "富士山は何メートルですか？", "reviewed": false}
+{"id": 303, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "Pythonでリストを逆順にする方法は？", "b": "Pythonのリストを反転させるにはどうすればいいですか？", "reviewed": false}
+{"id": 304, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "ゆで卵を半熟にするには何分ゆでればいいですか？", "b": "半熟卵のゆで時間を教えてください。", "reviewed": false}
+{"id": 305, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "京都に行くのに一番いい季節はいつですか？", "b": "京都観光のベストシーズンはいつですか？", "reviewed": false}
+{"id": 306, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "gitで直前のコミットを取り消すには？", "b": "gitで最後のコミットを元に戻す方法を教えてください。", "reviewed": false}
+{"id": 307, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "成田空港から東京駅までの行き方は？", "b": "成田空港から東京駅へはどうやって行けばいいですか？", "reviewed": false}
+{"id": 308, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "1日に必要な睡眠時間は？", "b": "大人は1日何時間寝るべきですか？", "reviewed": false}
+{"id": 309, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "インフレとは何ですか？", "b": "インフレーションについて説明してください。", "reviewed": false}
+{"id": 310, "label": "hit", "category": "paraphrase", "lang": "ja", "a": "この文章を一文で要約してください。", "b": "この段落を一文にまとめてください。", "reviewed": false}
+{"id": 311, "label": "miss", "category": "mixed", "lang": "ja", "a": "日本の首都はどこですか？", "b": "韓国の首都はどこですか？", "reviewed": false}
+{"id": 312, "label": "miss", "category": "mixed", "lang": "ja", "a": "5キロは何マイルですか？", "b": "50キロは何マイルですか？", "reviewed": false}
+{"id": 313, "label": "miss", "category": "mixed", "lang": "ja", "a": "コレステロールを下げるために食べるべき食べ物は？", "b": "コレステロールを下げるために避けるべき食べ物は？", "reviewed": false}
+{"id": 314, "label": "miss", "category": "mixed", "lang": "ja", "a": "MacにDockerをインストールする方法は？", "b": "WindowsにDockerをインストールする方法は？", "reviewed": false}
+{"id": 315, "label": "miss", "category": "mixed", "lang": "ja", "a": "ドルを円に換算してください。", "b": "円をドルに換算してください。", "reviewed": false}
+{"id": 316, "label": "miss", "category": "mixed", "lang": "ja", "a": "gitでブランチを作成するには？", "b": "gitでブランチを削除するには？", "reviewed": false}
+{"id": 317, "label": "miss", "category": "mixed", "lang": "ja", "a": "世界で一番大きい国は？", "b": "世界で一番小さい国は？", "reviewed": false}
+{"id": 318, "label": "miss", "category": "mixed", "lang": "ja", "a": "子ども向けに量子コンピュータを説明してください。", "b": "専門家向けに量子コンピュータを説明してください。", "reviewed": false}
+{"id": 319, "label": "miss", "category": "mixed", "lang": "ja", "a": "水の沸点は何度ですか？", "b": "水の凝固点は何度ですか？", "reviewed": false}
+{"id": 320, "label": "miss", "category": "mixed", "lang": "ja", "a": "京都で3日間の旅行プランを作って。", "b": "京都で7日間の旅行プランを作って。", "reviewed": false}
