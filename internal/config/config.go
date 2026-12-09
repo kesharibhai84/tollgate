@@ -31,6 +31,32 @@ type Config struct {
 	Auth       Auth             `yaml:"auth"`
 	Redis      Redis            `yaml:"redis"`
 	Limits     Limits           `yaml:"limits"`
+	Cache      Cache            `yaml:"cache"`
+}
+
+// Cache configures the exact and semantic caches (DESIGN.md §6.7). Which
+// tenants use them is set in their policy files (decision 31).
+type Cache struct {
+	ExactTTL    time.Duration `yaml:"exact_ttl"`    // how long an exact entry lives in Redis
+	SemanticTTL time.Duration `yaml:"semantic_ttl"` // how long a semantic entry lives in Postgres
+	// Embedder is the model for the semantic cache; without one there is no
+	// semantic cache, whatever the policies say.
+	Embedder *Embedder `yaml:"embedder"`
+	// SemanticThreshold is the cosine similarity at or above which a stored
+	// answer is served. Required with an embedder, with no default: it is
+	// chosen from eval/semantic-cache, for this embedder.
+	SemanticThreshold float64       `yaml:"semantic_threshold"`
+	EmbedTimeout      time.Duration `yaml:"embed_timeout"`  // a slower embedder counts as down (decision 38)
+	LookupTimeout     time.Duration `yaml:"lookup_timeout"` // per Postgres lookup or insert
+}
+
+// Embedder is an Ollama embedding model (decision 37).
+type Embedder struct {
+	ID      string `yaml:"id"`
+	BaseURL string `yaml:"base_url"`
+	Model   string `yaml:"model"`
+	Region  string `yaml:"region"` // declared, like a provider's (decision 18)
+	Prefix  string `yaml:"prefix"` // put before every text, e.g. "clustering: "
 }
 
 // Redis is where rate limits and budgets are shared (DESIGN.md §6.2).
@@ -233,6 +259,10 @@ func (c *Config) applyDefaults() {
 		c.Limits.ExpectedInstances = 1
 	}
 	def(&c.Limits.BudgetReservationTTL, 10*time.Minute)
+	def(&c.Cache.ExactTTL, time.Hour)
+	def(&c.Cache.SemanticTTL, 24*time.Hour)
+	def(&c.Cache.EmbedTimeout, 500*time.Millisecond)
+	def(&c.Cache.LookupTimeout, 200*time.Millisecond)
 	b := &r.Breaker
 	if b.Enabled == nil {
 		on := true
@@ -362,6 +392,20 @@ func (c *Config) validate() error {
 	}
 	if c.Limits.ExpectedInstances < 1 || c.Limits.BudgetReservationTTL <= 0 {
 		bad("limits: expected_instances must be >= 1 and budget_reservation_ttl positive")
+	}
+	cc := c.Cache
+	if cc.ExactTTL <= 0 || cc.SemanticTTL <= 0 || cc.EmbedTimeout <= 0 || cc.LookupTimeout <= 0 {
+		bad("cache: TTLs and timeouts must be positive")
+	}
+	if e := cc.Embedder; e != nil {
+		if e.ID == "" || e.BaseURL == "" || e.Model == "" || e.Region == "" {
+			bad("cache.embedder: id, base_url, model and region are required")
+		}
+		if cc.SemanticThreshold <= 0 || cc.SemanticThreshold > 1 {
+			bad("cache.semantic_threshold is required with an embedder, in (0, 1]: choose it with eval/semantic-cache")
+		}
+	} else if cc.SemanticThreshold != 0 {
+		bad("cache.semantic_threshold is set but there is no cache.embedder")
 	}
 	return errors.Join(errs...)
 }

@@ -157,3 +157,39 @@ func (m *Metrics) reconcileFail() {
 		m.reconcileFailed.Inc()
 	}
 }
+
+// Get returns the value at key, through the same timeout and breaker as
+// the limits (decision 29); found is false if there is none. It is the
+// exact cache's store.
+func (r *Redis) Get(ctx context.Context, key string) (val []byte, found bool, err error) {
+	err = r.do(ctx, func(ctx context.Context) error {
+		v, err := r.c.Get(ctx, key).Bytes()
+		if errors.Is(err, redis.Nil) {
+			return nil
+		}
+		val, found = v, err == nil
+		return err
+	})
+	return val, found, err
+}
+
+// Set stores val at key for ttl, through the timeout and breaker.
+func (r *Redis) Set(ctx context.Context, key string, val []byte, ttl time.Duration) error {
+	return r.do(ctx, func(ctx context.Context) error { return r.c.Set(ctx, key, val, ttl).Err() })
+}
+
+func (r *Redis) do(ctx context.Context, fn func(context.Context) error) error {
+	ticket, ok := r.br.Allow()
+	if !ok {
+		return fmt.Errorf("%w: breaker open", ErrRedisDown)
+	}
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	if err := fn(ctx); err != nil {
+		r.br.Record(ticket, resilience.Failure)
+		r.m.redisError()
+		return fmt.Errorf("%w: %w", ErrRedisDown, err)
+	}
+	r.br.Record(ticket, resilience.Success)
+	return nil
+}

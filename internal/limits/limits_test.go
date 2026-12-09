@@ -426,3 +426,26 @@ func TestSlowRedisIsBoundedByTimeout(t *testing.T) {
 		t.Errorf("budget: err %v after %v, want ErrBudgetUnavailable within the timeout", err, took)
 	}
 }
+
+// The exact cache's Get and Set (Stage 6) share the timeout and breaker.
+func TestGetSet(t *testing.T) {
+	r := newRedis(t, redisURL(t), nil)
+	key := "test:" + tenant(t)
+	if _, found, err := r.Get(context.Background(), key); found || err != nil {
+		t.Fatalf("missing key: found %v, err %v", found, err)
+	}
+	if err := r.Set(context.Background(), key, []byte("v"), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if v, found, err := r.Get(context.Background(), key); !found || err != nil || string(v) != "v" {
+		t.Fatalf("got %q, %v, %v", v, found, err)
+	}
+	dead, err := limits.NewRedis("redis://127.0.0.1:1/0", timeout, clock.Real{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dead.Close()
+	if _, _, err := dead.Get(context.Background(), key); !errors.Is(err, limits.ErrRedisDown) {
+		t.Errorf("dead Redis: err = %v, want ErrRedisDown", err)
+	}
+}
