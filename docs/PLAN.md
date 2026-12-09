@@ -318,7 +318,14 @@
 
 **Done when:** the eval is reproducible with one command, and the threshold decision is written up.
 
-**Results:** _(to fill)_
+**Results (2026-12-09, provisional until the dataset is hand-reviewed):**
+- **Failure tests:** all pass (`internal/cache/cache_test.go`, `internal/api/cache_test.go`): no cross-tenant hit (exact or semantic); a forbidden provider's entry is skipped and the request goes to an allowed provider; `temperature: 0.7` isn't cached without `sampled`; a different system prompt is a semantic miss; with the embedder down requests succeed and the semantic cache resumes after the breaker's cooldown; a cached stream replays as valid SSE ending in `[DONE]`; cache hits aren't charged to the budget. Mutations (serve regardless of policy, drop the tenant from keys, replay without `[DONE]`, never store streams) each fail tests.
+- **Property test:** 30,000 scenarios per run under `-race`, two runs, guard on and off: 0 violations. Guard on, per run: ~73,000 lookups, ~2,000 hits (~700 semantic), ~8,400 scenarios with an entry skipped by policy, ~2,300 embedder calls blocked after a reload. Three mutations each fail it.
+- **Dataset:** 320 pairs written for this project (300 English: 120 paraphrases, 180 hard negatives in nine categories; 20 Japanese), `eval/semantic-cache/pairs.jsonl`.
+- **Curve and threshold:** `eval/semantic-cache/results/` (chart, CSVs, summary). No threshold meets the target (≤1% false hits with at least one true hit) for any of six embedder settings; best AUC 0.778 (mxbai-embed-large). Direction swaps score up to 0.997. **Decision: semantic cache off by default (decision 41).** Reproducible: two runs, identical output.
+- **Zipf workload** (10,000 requests, 448 questions, s = 1.1): exact cache 94.6% hit rate; exact + semantic at mxbai 0.870: 96.0%, with 7.2% of hits answering a different question.
+- **Lookup cost** (`BenchmarkSemanticNearest`, 768 dims, 100,000 other rows): p50 0.5 / 2.3 / 20.7 / 120 ms at 100 / 1,000 / 10,000 / 50,000 rows per scope; an embedding is 9.5 ms p50 (ADR-0010).
+- **End to end:** on the real gateway, a repeated temperature-0 request for `acme-jp` came back with `X-Tollgate-Cache: exact` and `X-Tollgate-Attempts: 0`; the mock saw one request.
 
 ---
 

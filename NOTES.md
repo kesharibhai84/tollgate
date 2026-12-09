@@ -255,6 +255,20 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 
 ---
 
+## Stage 6: caching and the threshold eval (done 2026-12-09)
+
+### A cache is a second way out
+- A cached answer was produced by some provider. If the tenant's policy now forbids that provider, serving the answer is the same leak as calling it, so the cache asks the same question the egress guard asks (`Verdict`) before serving.
+- The embedder sees the prompt too, so it is a provider behind its own guard. The cache checks first, so a tenant that can't use it simply gets no semantic cache instead of a blocked call that sets off the egress alarm.
+
+### Measuring the semantic cache said "don't ship it"
+- I expected to pick a threshold. Instead no threshold of six embedder settings keeps wrong answers under 1% and still serves paraphrases. Embeddings capture *topic*, not *direction*: "kilometers to miles" and "miles to kilometers" are almost the same vector (0.994), and a real rewording like "What is an LLM?" / "Explain large language models" scores lower.
+- The best point (mxbai, 0.870) would serve a wrong answer in 7% of semantic-cache-enabled hits on the workload for 1.4 points of extra hit rate. So it ships off, and the eval is the deliverable.
+- Hand-labelled data limits what you can claim: 180 negatives can't prove a false-hit rate below ~1.7% even with zero errors.
+
+### Exact search is fine until a scope is large
+- Filtering by tenant and scope first, then exact cosine, costs 2 ms at 1,000 rows and 21 ms at 10,000. An embedding is 10 ms, so HNSW only pays off past ~10,000 rows in one scope, and brings a recall question with filters.
+
 ## Problems hit
 - **`go vet` fails on a module with no packages** ("no packages to vet"). Fixed with a root `doc.go` containing the package docs, a real file rather than a fake stub.
 - **staticcheck flags test helpers that no test uses yet** (U1000). The failure-test helpers live in their own file and are committed together with the tests that use them, so every commit stays green.
@@ -273,3 +287,6 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 - **goleak caught goroutines from go-redis v9.24.** Its maintenance-notification feature starts goroutines that outlived `Close`. Disabled with `MaintNotificationsConfig{Mode: ModeDisabled}`, since we don't use it.
 - **Lua's `tostring` lost precision.** It keeps 14 significant digits, so fractional tokens written back to Redis drifted. Numbers now leave Lua through `string.format("%.17g")`, and integers (micro-dollars) through `%.0f`, since large integers would otherwise switch to exponent notation.
 - **A test that ran out of local ports.** The three-gateway test closed `429` bodies without reading them, and Go's default client keeps only 2 idle connections per host, so about 21,000 requests opened 21,000 TCP connections. The first run passed; the next 19 failed with `can't assign requested address`. Fix: drain bodies and use one client with a pool per goroutine.
+- **A breaker that opened on a success.** The windowed breaker trips when ≥50% of ≥3 calls failed, so after two failures the first success (2 of 3 failed) opened it. The embedder-recovery test had to fail enough calls to open it, wait out the cooldown, then probe.
+- **A threshold that "met" the target by serving nothing.** At 0.995 nomic had 1 false hit in 180 and 0 true hits, which passes "≤1% false hits". The rule now requires at least one true hit.
+- **Test entries that matched each other.** In the forbidden-entry fallback test, the second stored answer was itself a valid semantic hit for the first request. Each entry is now stored under a policy that allows only its own provider.
