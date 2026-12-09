@@ -21,6 +21,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/kesharibhai84/tollgate/internal/auth"
+	"github.com/kesharibhai84/tollgate/internal/cache"
 	"github.com/kesharibhai84/tollgate/internal/clock"
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/limits"
@@ -55,6 +56,8 @@ type Config struct {
 	Budgets *limits.Budgets
 	// Clock names the budget month; default: the system clock.
 	Clock clock.Clock
+	// Cache answers repeated requests (DESIGN.md §6.7); nil: no cache.
+	Cache *cache.Cache
 }
 
 // Server serves the OpenAI-compatible API.
@@ -120,7 +123,8 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	tr := &exec.Trace{}
 	var who auth.Principal
 	var decision policy.Decision
-	defer func() { s.logRequest(r, sw.code, who, decision, tr) }()
+	var cacheKind cache.Kind
+	defer func() { s.logRequest(r, sw.code, who, decision, tr, cacheKind) }()
 
 	// Who is asking, before reading anything else they sent.
 	who, err := s.cfg.Auth.Authenticate(r.Context(), r.Header.Get("Authorization"))
@@ -170,6 +174,14 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	clientWantsUsage := req.StreamOptions != nil && req.StreamOptions.IncludeUsage
+	// The cache before the budget: only requests that reach a provider cost
+	// money (DESIGN.md §4).
+	hit, pending := s.cfg.Cache.Lookup(r.Context(), decision, req)
+	if hit != nil {
+		cacheKind = hit.Kind
+		s.serveHit(w, req, hit, tr, decision, clientWantsUsage)
+		return
+	}
 	hold, err := s.reserveBudget(r, req, who, decision)
 	if err != nil {
 		s.fail(w, r, err)
@@ -177,7 +189,11 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Stream {
-		s.relayStream(w, r, req, tr, decision, hold, clientWantsUsage) // streams have their own two timers (decision 12)
+		if pending != nil && req.StreamOptions == nil {
+			// A stored answer keeps its usage, for later non-stream hits.
+			req.StreamOptions = &openai.StreamOptions{IncludeUsage: true}
+		}
+		s.relayStream(w, r, req, tr, decision, hold, clientWantsUsage, pending) // streams have their own two timers (decision 12)
 		return
 	}
 
@@ -194,7 +210,9 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hold.charge(tr.Provider, resp.Usage)
+	s.cfg.Cache.Store(context.WithoutCancel(r.Context()), pending, resp, tr.Provider, tr.Region)
 	auditHeaders(w, tr, decision)
+	w.Header().Set("X-Tollgate-Cache", "miss")
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -212,12 +230,15 @@ func auditHeaders(w http.ResponseWriter, tr *exec.Trace, d policy.Decision) {
 
 // logRequest writes the one audit line per request (DESIGN.md §6.8): who,
 // what was decided, where it went, and the outcome. No prompt content.
-func (s *Server) logRequest(r *http.Request, status int, who auth.Principal, d policy.Decision, tr *exec.Trace) {
+func (s *Server) logRequest(r *http.Request, status int, who auth.Principal, d policy.Decision, tr *exec.Trace, ck cache.Kind) {
+	if ck == "" {
+		ck = "none"
+	}
 	s.log.InfoContext(r.Context(), "request",
 		"request_id", requestIDFrom(r.Context()), "status", status,
 		"tenant", who.TenantID, "key_prefix", who.Prefix,
 		"policy_version", d.Version(), "policy_mode", string(d.Mode()),
-		"provider", tr.Provider, "region", tr.Region, "attempts", tr.Attempts)
+		"provider", tr.Provider, "region", tr.Region, "attempts", tr.Attempts, "cache", string(ck))
 }
 
 // fail is the single exit for every error path. It decides the status code

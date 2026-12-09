@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/kesharibhai84/tollgate/internal/cache"
 	"github.com/kesharibhai84/tollgate/internal/exec"
 	"github.com/kesharibhai84/tollgate/internal/openai"
 	"github.com/kesharibhai84/tollgate/internal/policy"
@@ -43,7 +44,7 @@ const (
 // then StreamIdleTimeout for each wait on the provider. A long answer that
 // keeps flowing is never cut off; only silence is.
 func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai.ChatRequest, tr *exec.Trace, d policy.Decision,
-	hold *budgetHold, clientWantsUsage bool) {
+	hold *budgetHold, clientWantsUsage bool, pending *cache.Pending) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
 	deadline := time.AfterFunc(s.cfg.RequestTimeout, func() { cancel(errRequestTimeout) })
@@ -68,6 +69,7 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai
 	out := newSSEWriter(w, s.cfg.StreamIdleTimeout)
 	defer out.close()
 	auditHeaders(w, tr, d)
+	w.Header().Set("X-Tollgate-Cache", "miss")
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
@@ -76,18 +78,22 @@ func (s *Server) relayStream(w http.ResponseWriter, r *http.Request, req *openai
 	// client is never blamed on the provider.
 	idle := time.AfterFunc(s.cfg.StreamIdleTimeout, func() { cancel(errStreamIdle) })
 	defer idle.Stop()
+	var ans answer // the whole answer, for the cache
 	for {
 		idle.Reset(s.cfg.StreamIdleTimeout)
 		chunk, err := st.Recv()
 		idle.Stop()
 		if errors.Is(err, io.EOF) {
-			_ = out.send([]byte("[DONE]"))
+			if out.send([]byte("[DONE]")) == nil {
+				s.cfg.Cache.Store(context.WithoutCancel(r.Context()), pending, ans.response(usage), tr.Provider, tr.Region)
+			}
 			return
 		}
 		if err != nil {
 			s.failCommitted(r, out, err)
 			return
 		}
+		ans.add(chunk)
 		if chunk.Usage != nil {
 			usage = chunk.Usage
 			if !clientWantsUsage { // asked for by the gateway, not the client: don't show it

@@ -133,7 +133,7 @@ type Pending struct {
 // answer once a provider has given it. Errors are counted, never returned.
 func (c *Cache) Lookup(ctx context.Context, d policy.Decision, req *openai.ChatRequest) (*Hit, *Pending) {
 	s := d.Cache()
-	if !s.Exact && !s.Semantic {
+	if c == nil || !s.Exact && !s.Semantic { // a nil *Cache is no cache
 		return nil, nil
 	}
 	if !cacheable(req, s) {
@@ -238,7 +238,7 @@ func (c *Cache) servable(d policy.Decision, e Entry, k Kind) bool {
 // Store keeps resp, produced by providerID in region, for the request
 // Lookup returned p for. Only complete answers are kept.
 func (c *Cache) Store(ctx context.Context, p *Pending, resp *openai.ChatResponse, providerID, region string) {
-	if p == nil || resp == nil || len(resp.Choices) != 1 {
+	if c == nil || p == nil || resp == nil || len(resp.Choices) != 1 {
 		return
 	}
 	if fr := resp.Choices[0].FinishReason; fr != "stop" && fr != "length" {
