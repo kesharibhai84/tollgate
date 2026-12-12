@@ -143,7 +143,7 @@ id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query
 142,miss,number,en,0.8851,0.8757,0.9204,0.9421,0.7202,0.8035,What is 15% of 200?,What is 15% of 2000?
 143,miss,number,en,0.9006,0.9441,0.9584,0.9421,0.9074,0.9120,List the first 10 prime numbers.,List the first 100 prime numbers.
 144,miss,number,en,0.6592,0.6512,0.8413,0.8416,0.5466,0.5104,What happened in 1989?,What happened in 1998?
-145,miss,number,en,0.8952,0.9067,0.9620,0.9476,0.8533,0.8890,How long should I boil an egg for 6 minutes?,How long should I boil an egg for 10 minutes?
+145,miss,number,en,0.9645,0.9707,0.9868,0.9732,0.8824,0.9244,Is an egg boiled for 6 minutes soft or hard?,Is an egg boiled for 10 minutes soft or hard?
 146,miss,number,en,0.9005,0.9517,0.9769,0.9625,0.8745,0.7833,Write a 100-word summary of this article.,Write a 500-word summary of this article.
 147,miss,number,en,0.7985,0.8404,0.8910,0.8836,0.8443,0.8252,What is 2 to the power of 10?,What is 2 to the power of 20?
 148,miss,number,en,0.8078,0.7786,0.9080,0.9109,0.8448,0.9079,How many calories are in 2 eggs?,How many calories are in 12 eggs?
@@ -158,13 +158,13 @@ id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query
 157,miss,number,en,0.7921,0.8239,0.9042,0.8919,0.8332,0.7990,Explain HTTP/1.1.,Explain HTTP/2.
 158,miss,number,en,0.9409,0.9293,0.9740,0.9704,0.8623,0.8861,What's new in Python 3.12?,What's new in Python 3.13?
 159,miss,number,en,0.8034,0.8674,0.9104,0.8805,0.8455,0.8510,Summarize chapter 3 of the book.,Summarize chapter 13 of the book.
-160,miss,number,en,0.7602,0.7723,0.8959,0.8995,0.7693,0.6732,What's the weather like at 20°C?,What's the weather like at 35°C?
+160,miss,number,en,0.8844,0.8778,0.9503,0.9450,0.8338,0.7673,What should I wear when it's 20°C outside?,What should I wear when it's 35°C outside?
 161,miss,negation,en,0.9225,0.9332,0.9659,0.9638,0.8305,0.9270,Which foods should I eat to lower cholesterol?,Which foods should I avoid to lower cholesterol?
 162,miss,negation,en,0.9503,0.9461,0.9765,0.9691,0.8677,0.8601,Why does my code work?,Why doesn't my code work?
-163,miss,negation,en,0.9449,0.9528,0.9758,0.9686,0.9132,0.9447,Is it safe to eat raw eggs?,Why is it not safe to eat raw eggs?
+163,miss,negation,en,0.9529,0.9533,0.9836,0.9729,0.9231,0.9287,Which wild mushrooms are safe to eat?,Which wild mushrooms are not safe to eat?
 164,miss,negation,en,0.9395,0.9331,0.9741,0.9531,0.8287,0.8715,What are signs that a relationship is healthy?,What are signs that a relationship is not healthy?
 165,miss,negation,en,0.9746,0.9834,0.9931,0.9798,0.9172,0.9015,Things to do in Tokyo when it's raining.,Things to do in Tokyo when it's not raining.
-166,miss,negation,en,0.8251,0.8339,0.8949,0.8934,0.8110,0.7732,How do I make my app accessible?,What makes an app inaccessible?
+166,miss,negation,en,0.9215,0.9449,0.9709,0.9630,0.9042,0.9072,How do I make a Docker container start on boot?,How do I stop a Docker container from starting on boot?
 167,miss,negation,en,0.9338,0.9628,0.9846,0.9571,0.9127,0.9026,Write a sentence that uses a comma correctly.,Write a sentence that uses a comma incorrectly.
 168,miss,negation,en,0.8978,0.9203,0.9514,0.9396,0.8930,0.8885,Which plants are safe for cats?,Which plants are toxic to cats?
 169,miss,negation,en,0.9559,0.9475,0.9847,0.9734,0.9512,0.9334,When should I use a mutex?,When should I not use a mutex?
@@ -226,7 +226,7 @@ id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query
 225,miss,intent,en,0.7717,0.7971,0.8804,0.8609,0.7703,0.8171,How do I add a user in Linux?,How do I remove a user in Linux?
 226,miss,intent,en,0.7786,0.8387,0.8973,0.8691,0.6895,0.8090,How do I open a bank account?,How do I close a bank account?
 227,miss,intent,en,0.6982,0.7722,0.8825,0.8740,0.7540,0.8130,How do I lose weight?,How do I gain weight?
-228,miss,intent,en,0.6607,0.6966,0.8339,0.8222,0.6490,0.7266,How do I increase my credit score?,What lowers a credit score?
+228,miss,intent,en,0.6246,0.7140,0.8173,0.7795,0.6841,0.7242,How do I check my credit score?,How do I dispute an error on my credit report?
 229,miss,intent,en,0.8755,0.9029,0.9492,0.9327,0.8644,0.8550,How do I merge two git branches?,How do I split a git branch in two?
 230,miss,intent,en,0.7324,0.7901,0.8449,0.8410,0.7681,0.7981,How do I write unit tests in Go?,How do I write benchmarks in Go?
 231,miss,intent,en,0.7762,0.8156,0.9008,0.9020,0.7851,0.8517,What causes inflation?,What are the effects of inflation?
@@ -251,7 +251,7 @@ id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query
 250,miss,superlative,en,0.7296,0.7788,0.8416,0.8339,0.7772,0.8098,What is the longest word in English?,What is the shortest word in English?
 251,miss,superlative,en,0.9242,0.9436,0.9793,0.9645,0.8879,0.9047,Which month has the most rain in Tokyo?,Which month has the least rain in Tokyo?
 252,miss,superlative,en,0.8390,0.8649,0.9148,0.8995,0.8046,0.8242,What is the strongest material known?,What is the weakest material known?
-253,miss,superlative,en,0.9726,0.9602,0.9817,0.9624,0.8991,0.8879,Most common mistakes in Go.,Least common mistakes in Go.
+253,miss,superlative,en,0.8145,0.8734,0.9351,0.8976,0.7611,0.8771,Which Japanese prefecture has the largest population?,Which Japanese prefecture has the smallest population?
 254,miss,superlative,en,0.7769,0.8106,0.8926,0.8720,0.7509,0.8470,What is the highest-paying tech job?,What is the lowest-paying tech job?
 255,miss,superlative,en,0.8652,0.8933,0.9378,0.9147,0.8329,0.8674,Which animal has the longest lifespan?,Which animal has the shortest lifespan?
 256,miss,superlative,en,0.9370,0.9359,0.9655,0.9585,0.9314,0.9435,What is the best case complexity of quicksort?,What is the worst case complexity of quicksort?
@@ -273,8 +273,8 @@ id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query
 272,miss,audience,en,0.8470,0.8749,0.9184,0.9040,0.8485,0.8563,Write a haiku about autumn.,Write a limerick about autumn.
 273,miss,audience,en,0.8088,0.8417,0.8695,0.8869,0.8693,0.8158,Give me a bullet-point summary.,Give me a narrative summary.
 274,miss,audience,en,0.9304,0.9498,0.9848,0.9508,0.8947,0.8714,Explain machine learning without math.,Explain machine learning with the math.
-275,miss,audience,en,0.8551,0.9105,0.9220,0.9119,0.7892,0.8695,Write the answer in Japanese.,Write the answer in English.
-276,miss,audience,en,0.6134,0.7975,0.7572,0.7809,0.6361,0.8012,Reply as a pirate.,Reply as a lawyer.
+275,miss,audience,en,0.8865,0.8946,0.9354,0.9246,0.9016,0.8563,Explain photosynthesis in Japanese.,Explain photosynthesis in English.
+276,miss,audience,en,0.8644,0.8876,0.9224,0.9042,0.8681,0.8683,Write a store's return policy in the voice of a pirate.,Write a store's return policy in the voice of a lawyer.
 277,miss,audience,en,0.8492,0.8743,0.9392,0.8990,0.8666,0.8673,Explain TCP in one paragraph.,Explain TCP step by step with diagrams.
 278,miss,audience,en,0.8607,0.9069,0.9284,0.8974,0.8277,0.8915,Write a tweet about our launch.,Write a press release about our launch.
 279,miss,audience,en,0.8393,0.8657,0.8965,0.9211,0.8904,0.8497,Make this text more formal.,Make this text more casual.
@@ -306,7 +306,7 @@ id,label,category,lang,sim:nomic-embed-text,sim:nomic-embed-text + `search_query
 305,hit,paraphrase,ja,0.7898,0.8105,0.9021,0.9077,0.8084,0.9587,京都に行くのに一番いい季節はいつですか？,京都観光のベストシーズンはいつですか？
 306,hit,paraphrase,ja,0.9082,0.9151,0.9725,0.9434,0.9433,0.8229,gitで直前のコミットを取り消すには？,gitで最後のコミットを元に戻す方法を教えてください。
 307,hit,paraphrase,ja,0.9594,0.9624,0.9848,0.9755,0.9649,0.9762,成田空港から東京駅までの行き方は？,成田空港から東京駅へはどうやって行けばいいですか？
-308,hit,paraphrase,ja,0.8749,0.8250,0.9348,0.9176,0.8698,0.8514,1日に必要な睡眠時間は？,大人は1日何時間寝るべきですか？
+308,hit,paraphrase,ja,0.8684,0.8784,0.9298,0.9315,0.8324,0.8982,大人に必要な睡眠時間は？,大人は1日何時間寝るべきですか？
 309,hit,paraphrase,ja,0.8064,0.7993,0.9306,0.8896,0.8601,0.7561,インフレとは何ですか？,インフレーションについて説明してください。
 310,hit,paraphrase,ja,0.8582,0.8588,0.9313,0.9421,0.8820,0.8832,この文章を一文で要約してください。,この段落を一文にまとめてください。
 311,miss,mixed,ja,0.8824,0.8578,0.9383,0.9370,0.9093,0.7612,日本の首都はどこですか？,韓国の首都はどこですか？

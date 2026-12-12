@@ -263,7 +263,8 @@ What we decided, what went wrong and why it matters, one entry per topic. Each e
 
 ### Measuring the semantic cache said "don't ship it"
 - I expected to pick a threshold. Instead no threshold of six embedder settings keeps wrong answers under 1% and still serves paraphrases. Embeddings capture *topic*, not *direction*: "kilometers to miles" and "miles to kilometers" are almost the same vector (0.994), and a real rewording like "What is an LLM?" / "Explain large language models" scores lower.
-- The best point (mxbai, 0.870) would serve a wrong answer in 7% of semantic-cache-enabled hits on the workload for 1.4 points of extra hit rate. So it ships off, and the eval is the deliverable.
+- The best point (mxbai, 0.870) would serve a wrong answer in 8.7% of hits on the workload for 1.4 points of extra hit rate. So it ships off, and the eval is the deliverable.
+- Who checked the labels matters: the pairs were written and then re-checked by the same author (Claude), so the report says so rather than "hand-reviewed". The re-check rewrote nine pairs: negatives whose answers overlapped ("Is it safe to eat raw eggs?" / "Why is it not safe?"), questions meaningless on their own ("Reply as a pirate."). Removing the easy cases made every embedder slightly worse.
 - Hand-labelled data limits what you can claim: 180 negatives can't prove a false-hit rate below ~1.7% even with zero errors.
 
 ### Exact search is fine until a scope is large

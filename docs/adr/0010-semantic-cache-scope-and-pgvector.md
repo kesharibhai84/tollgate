@@ -74,12 +74,12 @@ is at most 1%. Six local embedder settings, all through Ollama:
 
 | Embedder | AUC | Meets 1% with any true hit? | Best separation |
 |---|---|---|---|
-| nomic-embed-text | 0.663 | no | 0.870: 70.0% true, 37.2% false |
-| nomic + `search_query:` | 0.647 | no | 0.875: 78.3% true, 48.3% false |
-| nomic + `clustering:` | 0.630 | no | 0.915: 84.2% true, 56.1% false |
-| nomic + `classification:` | 0.677 | no | 0.920: 76.7% true, 41.7% false |
-| mxbai-embed-large | 0.778 | no | 0.870: 80.8% true, 31.1% false |
-| bge-m3 | 0.740 | no | 0.895: 66.7% true, 25.6% false |
+| nomic-embed-text | 0.658 | no | 0.870: 70.0% true, 38.3% false |
+| nomic + `search_query:` | 0.643 | no | 0.880: 75.8% true, 46.7% false |
+| nomic + `clustering:` | 0.622 | no | 0.915: 84.2% true, 57.8% false |
+| nomic + `classification:` | 0.672 | no | 0.920: 76.7% true, 42.8% false |
+| mxbai-embed-large | 0.773 | no | 0.870: 80.8% true, 32.2% false |
+| bge-m3 | 0.737 | no | 0.895: 66.7% true, 26.7% false |
 
 **No embedder is safe on this data.** The direction category breaks all
 of them: "Translate from Japanese to English" against "from English to
@@ -89,17 +89,20 @@ Two runs give identical curves.
 
 On a synthetic Zipf workload (10,000 requests over 448 questions, s =
 1.1, seeded), the exact cache alone hits 94.6%. Adding the semantic cache
-at mxbai's best-separation point raises that to 96.0%, and 688 of the
-hits (7.2%) answer a different question. The high exact rate comes from
+at mxbai's best-separation point raises that to 96.0%, and 831 of the
+hits (8.7%) answer a different question. The high exact rate comes from
 the small question pool, so the number that matters is the cost: 1.4
-points of hit rate for a wrong answer in 7% of hits.
+points of hit rate for a wrong answer in 9% of hits.
 
 **Consequence (decision 41):** the semantic cache ships off. The code
 stays, tested, because the result depends on the data: a tenant whose
 traffic is mostly paraphrases of a fixed FAQ may measure differently, and
-`make eval-cache` on their pairs is how to find out. The labels are
-provisional until each pair is hand-reviewed (`reviewed` in
-`pairs.jsonl`); with 180 negatives the eval can't show a false-hit rate
+`make eval-cache` on their pairs is how to find out. The labels were
+checked pair by pair on 2026-12-12 (`reviewed_by` in `pairs.jsonl`), but
+by Claude, which also wrote them, so not independently: nine pairs were
+rewritten (weak or meaningless negatives, one inexact paraphrase), no
+label changed, and the conclusion held. A person's review would make the
+labels stronger evidence. With 180 negatives the eval can't show a false-hit rate
 below about 1.7% at 95% confidence even with zero false hits.
 
 ## Proof that the cache paths don't leak
